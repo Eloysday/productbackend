@@ -1,0 +1,34 @@
+# Python dev/build outputs
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+.env/
+.env.*
+
+# Logs
+logs/
+*.log
+
+# Misc
+.DS_Store
+.idea/
+.vscode/
+.trae/
+
+# SQLite database
+*.db
+*.sqlite
+*.sqlite-journal
+
+# Docker
+docker-compose.override.yml
+
+# Install scripts
+install.cmd

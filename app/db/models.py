@@ -1,0 +1,126 @@
+from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Table
+from sqlalchemy.orm import relationship, declarative_base
+from datetime import datetime
+
+Base = declarative_base()
+
+task_category_association = Table(
+    "task_category_association",
+    Base.metadata,
+    Column("task_id", Integer, ForeignKey("data_market_task.id")),
+    Column("category_id", Integer, ForeignKey("data_market_task_category.id"))
+)
+
+task_tag_association = Table(
+    "task_tag_association",
+    Base.metadata,
+    Column("task_id", Integer, ForeignKey("data_market_task.id")),
+    Column("tag_id", Integer, ForeignKey("data_market_task_tag.id"))
+)
+
+class Admin(Base):
+    __tablename__ = "admins"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    username = Column(String, unique=True, nullable=False)
+    password_hash = Column(String, nullable=False)
+    email = Column(String, unique=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+class Announcement(Base):
+    __tablename__ = "announcements"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    title = Column(String, nullable=False)
+    content = Column(String, nullable=False)
+    priority = Column(Integer, default=0)
+    status = Column(String, default="draft")
+    publish_date = Column(DateTime)
+    expire_date = Column(DateTime)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+class Product(Base):
+    __tablename__ = "products"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String, nullable=False)
+    description = Column(String)
+    category = Column(String)
+    price = Column(Integer)
+    image_url = Column(String)
+    status = Column(String, default="draft")
+    sort_order = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+class DataMarketInquiry(Base):
+    __tablename__ = "data_market_inquiries"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    order_no = Column(String, unique=True, default="")
+    status = Column(Integer, default=0)
+    
+    company = Column(String, nullable=False)
+    contact_name = Column(String)
+    contact = Column(String, nullable=False)
+    email = Column(String, nullable=False)
+    industry = Column(String, default="无")
+    
+    service_type = Column(String, default="general")
+    is_labeled = Column(String, default="no")
+    
+    transfer_method = Column(String)
+    delivery_time = Column(String)
+    urgent_desc = Column(String)
+    comments = Column(String)
+    
+    estimated_volume = Column(Float)
+    service_fee = Column(Float)
+    delivery_fee = Column(Float)
+    deposit_fee = Column(Float)
+    total_price = Column(Float)
+    
+    cart_items = Column(String)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    completed_at = Column(DateTime)
+
+class Category(Base):
+    __tablename__ = "data_market_task_category"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String, nullable=False)
+    parent_id = Column(Integer, ForeignKey("data_market_task_category.id"))
+    
+    parent = relationship("Category", remote_side=[id], back_populates="children")
+    children = relationship("Category", back_populates="parent")
+
+class Tag(Base):
+    __tablename__ = "data_market_task_tag"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String, unique=True, nullable=False)
+
+class DataMarketTask(Base):
+    __tablename__ = "data_market_task"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    uid = Column(String, unique=True, nullable=False)
+    sku = Column(String, unique=True, nullable=False)
+    name = Column(String, nullable=False)
+    desc = Column(String)
+    duration = Column(Integer, nullable=False)
+    operation_type = Column(String, nullable=False)
+    demand_count = Column(Integer, nullable=False)
+    image = Column(String, nullable=False)
+    status = Column(Integer, default=1)
+    operate_steps = Column(String, default="[]")
+    view_count = Column(Integer, default=0)
+    published_at = Column(DateTime)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    categories = relationship("Category", secondary=task_category_association, backref="tasks")
+    tags = relationship("Tag", secondary=task_tag_association, backref="tasks")

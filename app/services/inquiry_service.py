@@ -1,0 +1,97 @@
+from sqlalchemy.orm import Session
+from app.db.models import DataMarketInquiry
+from app.schemas.inquiry import InquiryCreate
+from datetime import datetime
+import uuid
+
+class InquiryService:
+    def create(self, db: Session, payload: InquiryCreate):
+        order_no = str(uuid.uuid4()).replace('-', '')[:16]
+        
+        new_inquiry = DataMarketInquiry(
+            order_no=order_no,
+            status=0,
+            company=payload.company,
+            contact_name=payload.contact_name,
+            contact=payload.contact,
+            email=payload.email,
+            industry=payload.industry,
+            service_type=payload.service_type,
+            is_labeled=payload.is_labeled,
+            transfer_method=payload.transfer_method,
+            delivery_time=payload.delivery_time,
+            urgent_desc=payload.urgent_desc,
+            comments=payload.comments,
+            estimated_volume=payload.estimated_volume,
+            service_fee=payload.service_fee,
+            delivery_fee=payload.delivery_fee,
+            deposit_fee=payload.deposit_fee,
+            total_price=payload.total_price,
+            cart_items=payload.cart_items
+        )
+        
+        db.add(new_inquiry)
+        db.commit()
+        db.refresh(new_inquiry)
+        
+        return new_inquiry
+    
+    def getList(self, db: Session, current: int = 1, size: int = 10):
+        skip = (current - 1) * size
+        total = db.query(DataMarketInquiry).count()
+        inquiries = db.query(DataMarketInquiry)\
+            .order_by(DataMarketInquiry.created_at.desc())\
+            .offset(skip)\
+            .limit(size)\
+            .all()
+        
+        return {"total": total, "current": current, "size": size, "items": inquiries}
+    
+    def getAll(self, db: Session):
+        inquiries = db.query(DataMarketInquiry)\
+            .order_by(DataMarketInquiry.created_at.desc())\
+            .all()
+        return inquiries
+    
+    def updateStatus(self, db: Session, id: int, status: int):
+        inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
+        if not inquiry:
+            return None
+        
+        inquiry.status = status
+        if status == 3:
+            inquiry.completed_at = datetime.now()
+        
+        db.commit()
+        db.refresh(inquiry)
+        
+        return inquiry
+    
+    def getItemVolume(self, db: Session, id: int):
+        inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
+        if not inquiry:
+            return None
+        
+        return inquiry
+    
+    def updateItemVolume(self, db: Session, id: int, item_id: int, volume: float):
+        inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
+        if not inquiry:
+            return None
+        
+        db.commit()
+        db.refresh(inquiry)
+        
+        return inquiry
+    
+    def updateMultiItemVolume(self, db: Session, id: int, items: list):
+        inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
+        if not inquiry:
+            return None
+        
+        db.commit()
+        db.refresh(inquiry)
+        
+        return inquiry
+
+inquiry_service = InquiryService()
