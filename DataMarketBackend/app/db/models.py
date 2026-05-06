@@ -61,6 +61,7 @@ class DataMarketInquiry(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     order_no = Column(String, unique=True, default="")
     status = Column(Integer, default=0)
+    tenant_id = Column(String)
     
     company = Column(String, nullable=False)
     contact_name = Column(String)
@@ -121,6 +122,7 @@ class DataMarketTask(Base):
     published_at = Column(DateTime)
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    tenant_id = Column(String)
     
     categories = relationship("Category", secondary=task_category_association, backref="tasks")
     tags = relationship("Tag", secondary=task_tag_association, backref="tasks")

@@ -239,7 +239,8 @@ class TaskService:
             image=payload.image or f"{payload.sku}.png",
             status=payload.status,
             view_count=0,
-            published_at=datetime.now() if payload.status == 1 else None
+            published_at=datetime.now() if payload.status == 1 else None,
+            tenant_id=payload.tenant_id
         )
         
         if payload.category_ids and len(payload.category_ids) > 0:

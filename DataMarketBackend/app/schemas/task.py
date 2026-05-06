@@ -23,6 +23,7 @@ class TaskCreate(BaseModel):
     category_ids: Optional[List[int]] = []
     tag_ids: Optional[List[int]] = []
     status: Optional[int] = 0
+    tenant_id: Optional[str] = None
 
 class TaskUpdate(BaseModel):
     name: Optional[str] = None
@@ -35,6 +36,7 @@ class TaskUpdate(BaseModel):
     operate_steps: Optional[List[Any]] = None
     tag_ids: Optional[List[int]] = None
     category_ids: Optional[List[int]] = None
+    tenant_id: Optional[str] = None
 
 class TaskStatusUpdate(BaseModel):
     status: int = Field(..., description="状态值")
@@ -55,6 +57,7 @@ class TaskResponse(BaseModel):
     published_at: Optional[datetime]
     created_at: datetime
     updated_at: datetime
+    tenant_id: Optional[str]
     l1: List[str]
     l2: List[str]
     tags: List[str]

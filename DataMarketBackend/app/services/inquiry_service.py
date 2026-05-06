@@ -11,6 +11,7 @@ class InquiryService:
         new_inquiry = DataMarketInquiry(
             order_no=order_no,
             status=0,
+            tenant_id=payload.tenant_id,
             company=payload.company,
             contact_name=payload.contact_name,
             contact=payload.contact,
@@ -36,10 +37,33 @@ class InquiryService:
         
         return new_inquiry
     
-    def getList(self, db: Session, current: int = 1, size: int = 10):
+    def getList(self, db: Session, current: int = 1, size: int = 10, filters: dict = {}):
         skip = (current - 1) * size
-        total = db.query(DataMarketInquiry).count()
-        inquiries = db.query(DataMarketInquiry)\
+        query = db.query(DataMarketInquiry)
+        
+        if filters.get("order_no"):
+            query = query.filter(DataMarketInquiry.order_no.contains(filters["order_no"]))
+        
+        if filters.get("phone"):
+            query = query.filter(DataMarketInquiry.contact.contains(filters["phone"]))
+        
+        if filters.get("company"):
+            query = query.filter(DataMarketInquiry.company.contains(filters["company"]))
+        
+        if filters.get("email"):
+            query = query.filter(DataMarketInquiry.email.contains(filters["email"]))
+        
+        if filters.get("status") is not None:
+            query = query.filter(DataMarketInquiry.status == filters["status"])
+        
+        if filters.get("start_date"):
+            query = query.filter(DataMarketInquiry.created_at >= filters["start_date"])
+        
+        if filters.get("end_date"):
+            query = query.filter(DataMarketInquiry.created_at <= filters["end_date"])
+        
+        total = query.count()
+        inquiries = query\
             .order_by(DataMarketInquiry.created_at.desc())\
             .offset(skip)\
             .limit(size)\

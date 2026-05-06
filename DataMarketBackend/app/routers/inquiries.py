@@ -4,6 +4,7 @@ from app.db.session import get_db
 from app.services.inquiry_service import inquiry_service
 from app.schemas.inquiry import InquiryCreate, InquiryStatusUpdate, InquiryItemVolumeUpdate, InquiryMultiItemVolumeUpdate
 from app.core.response import successResponse, errorResponse
+from typing import Optional
 
 router = APIRouter(prefix="/inquiries", tags=["inquiries"])
 
@@ -11,10 +12,26 @@ router = APIRouter(prefix="/inquiries", tags=["inquiries"])
 def get_inquiries(
     current: int = Query(1, ge=1),
     size: int = Query(10, ge=1),
+    order_no: Optional[str] = None,
+    phone: Optional[str] = None,
+    company: Optional[str] = None,
+    email: Optional[str] = None,
+    status: Optional[int] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     try:
-        result = inquiry_service.getList(db, current, size)
+        filters = {
+            "order_no": order_no,
+            "phone": phone,
+            "company": company,
+            "email": email,
+            "status": status,
+            "start_date": start_date,
+            "end_date": end_date
+        }
+        result = inquiry_service.getList(db, current, size, filters)
         return successResponse(result)
     except Exception as e:
         return errorResponse(f"获取询价单列表失败: {str(e)}")

@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from app.routers.tasks import router as tasks_router
 from app.routers.admin_tasks import router as admin_tasks_router
 from app.routers.inquiries import router as inquiries_router
@@ -9,7 +10,16 @@ from app.db.models import Base
 # 创建数据库表
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="FastUMI API", version="1.0.0")
+app = FastAPI(title="FastUMI API", version="1.0.0", root_path="")
+
+# 配置 CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # 注册路由
 app.include_router(tasks_router, prefix="/api")

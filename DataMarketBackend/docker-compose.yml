@@ -14,5 +14,5 @@ services:
       - "8000:8000"
     volumes:
       - /opt/data/fastumi_logs:/code/app/logs
-      - /opt/data/fastumi_db:/code
+      # - /opt/data/fastumi_db:/code  # 注意：此配置会覆盖容器内应用代码，需修改路径后再启用
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000

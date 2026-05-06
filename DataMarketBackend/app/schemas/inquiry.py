@@ -8,6 +8,7 @@ class InquiryCreate(BaseModel):
     contact: str = Field(..., description="电话/微信")
     email: str = Field(..., description="企业邮箱")
     industry: Optional[str] = "无"
+    tenant_id: Optional[str] = None
     
     service_type: Optional[str] = "general"
     is_labeled: Optional[str] = "no"
@@ -30,7 +31,7 @@ class InquiryStatusUpdate(BaseModel):
 
 class InquiryItemVolumeUpdate(BaseModel):
     item_id: int = Field(..., description="商品ID")
-    volume: float = Field(..., description="交付量")
+    volume: Optional[float] = Field(None, description="交付量")
 
 class InquiryMultiItemVolumeUpdate(BaseModel):
     items: List[dict] = Field(..., description="商品交付量列表")
@@ -39,6 +40,7 @@ class InquiryResponse(BaseModel):
     id: int
     order_no: str
     status: int
+    tenant_id: Optional[str]
     company: str
     contact_name: Optional[str]
     contact: str
