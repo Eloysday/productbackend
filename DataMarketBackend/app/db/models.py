@@ -1,21 +1,22 @@
 from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Table
 from sqlalchemy.orm import relationship, declarative_base
 from datetime import datetime
+from app.db.session import IntegerDateTime
 
 Base = declarative_base()
 
 task_category_association = Table(
-    "task_category_association",
+    "_CategoryToDataMarketTask",
     Base.metadata,
-    Column("task_id", Integer, ForeignKey("data_market_task.id")),
-    Column("category_id", Integer, ForeignKey("data_market_task_category.id"))
+    Column("A", Integer, ForeignKey("data_market_task.id")),
+    Column("B", Integer, ForeignKey("data_market_task_category.id"))
 )
 
 task_tag_association = Table(
-    "task_tag_association",
+    "_DataMarketTaskToTag",
     Base.metadata,
-    Column("task_id", Integer, ForeignKey("data_market_task.id")),
-    Column("tag_id", Integer, ForeignKey("data_market_task_tag.id"))
+    Column("A", Integer, ForeignKey("data_market_task.id")),
+    Column("B", Integer, ForeignKey("data_market_task_tag.id"))
 )
 
 class Admin(Base):
@@ -83,9 +84,9 @@ class DataMarketInquiry(Base):
     total_price = Column("total_price", Float)
     
     cart_items = Column("cart_items", String)
-    created_at = Column("created_at", DateTime, default=datetime.now)
-    updated_at = Column("updated_at", DateTime, default=datetime.now, onupdate=datetime.now)
-    completed_at = Column("completed_at", DateTime)
+    created_at = Column("created_at", IntegerDateTime, default=datetime.now)
+    updated_at = Column("updated_at", IntegerDateTime, default=datetime.now, onupdate=datetime.now)
+    completed_at = Column("completed_at", IntegerDateTime)
 
 class Category(Base):
     __tablename__ = "data_market_task_category"
@@ -118,9 +119,9 @@ class DataMarketTask(Base):
     status = Column(Integer, default=1)
     operate_steps = Column("operateSteps", String, default="[]")
     view_count = Column("viewCount", Integer, default=0)
-    published_at = Column("publishedAt", DateTime)
-    created_at = Column("createdAt", DateTime, default=datetime.now)
-    updated_at = Column("updatedAt", DateTime, default=datetime.now, onupdate=datetime.now)
+    published_at = Column("publishedAt", IntegerDateTime)
+    created_at = Column("createdAt", IntegerDateTime, default=datetime.now)
+    updated_at = Column("updatedAt", IntegerDateTime, default=datetime.now, onupdate=datetime.now)
     
     categories = relationship("Category", secondary=task_category_association, backref="tasks")
     tags = relationship("Tag", secondary=task_tag_association, backref="tasks")

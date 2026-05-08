@@ -12,7 +12,6 @@ class InquiryService:
         new_inquiry = DataMarketInquiry(
             order_no=order_no,
             status=0,
-            tenant_id=payload.tenant_id,
             company=payload.company,
             contact_name=payload.contact_name,
             contact=payload.contact,

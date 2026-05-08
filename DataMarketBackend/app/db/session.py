@@ -1,6 +1,26 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.types import TypeDecorator, Integer
+from datetime import datetime
 from app.core.config import settings
+
+
+class IntegerDateTime(TypeDecorator):
+    impl = Integer
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None:
+            if isinstance(value, datetime):
+                return int(value.timestamp() * 1000)
+            return value
+        return None
+
+    def process_result_value(self, value, dialect):
+        if value is not None:
+            return datetime.fromtimestamp(value / 1000.0)
+        return None
+
 
 engine = create_engine(
     settings.DATABASE_URL,
