@@ -1,9 +1,7 @@
-version: '3.8'
-
 services:
-  fastapi-app:
+  lumos_fastumi_data_market-app:
     build: .
-    image: fastumi-api
+    image: lumos_fastumi_data_market
     restart: unless-stopped
     env_file:
       - .env
@@ -11,8 +9,7 @@ services:
       DEBUG: "false"
       DATABASE_URL: sqlite:///./fastapi.db
     ports:
-      - "8000:8000"
+      - "8008:8000"
     volumes:
-      - /opt/data/fastumi_logs:/code/app/logs
-      # - /opt/data/fastumi_db:/code  # 注意：此配置会覆盖容器内应用代码，需修改路径后再启用
+      - /opt/data/lumos_fastumi_data_market_logs:/code/app/logs
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
