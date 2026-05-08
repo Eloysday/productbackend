@@ -9,8 +9,11 @@ htmlcov/
 
 # Virtual environment
 venv/
-.env/
+
+# Environment files
+.env
 .env.*
+!.env.example
 
 # Logs
 logs/
