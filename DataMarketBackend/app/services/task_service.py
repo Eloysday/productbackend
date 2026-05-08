@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from app.db.models import DataMarketTask, Category, Tag
 from app.schemas.task import TaskCreate, TaskUpdate
 from datetime import datetime
@@ -78,26 +79,28 @@ class TaskService:
     def getAdminTaskList(self, db: Session, current: int = 1, size: int = 10, filters: dict = {}):
         skip = (current - 1) * size
         query = db.query(DataMarketTask)
-        
+
         if filters.get("status") is not None:
             query = query.filter(DataMarketTask.status == filters["status"])
-        
+
         if filters.get("sku"):
             query = query.filter(DataMarketTask.sku.contains(filters["sku"]))
-        
+
         if filters.get("name"):
             query = query.filter(DataMarketTask.name.contains(filters["name"]))
-        
+
         if filters.get("l2_name"):
             query = query.join(DataMarketTask.categories).filter(Category.name == filters["l2_name"])
         elif filters.get("l1_name"):
             query = query.join(DataMarketTask.categories).filter(Category.name == filters["l1_name"])
-        
+
         if filters.get("tags") and len(filters["tags"]) > 0:
             for tag in filters["tags"]:
                 query = query.join(DataMarketTask.tags).filter(Tag.name == tag)
-        
-        total = query.count()
+
+        # 使用独立的计数查询，避免 SQLAlchemy 2.0 的 count() 问题
+        # 注意：由于涉及 join 操作，使用子查询方式来计数
+        total = query.order_by(None).count()
         tasks = query.order_by(DataMarketTask.created_at.desc()).offset(skip).limit(size).all()
         
         items = []
@@ -264,8 +267,9 @@ class TaskService:
     def getBackupTaskList(self, db: Session, current: int = 1, size: int = 10):
         skip = (current - 1) * size
         query = db.query(DataMarketTask).filter(DataMarketTask.status != 1)
-        
-        total = query.count()
+
+        # 使用独立的计数查询，避免 SQLAlchemy 2.0 的 count() 问题
+        total = query.order_by(None).count()
         tasks = query.order_by(DataMarketTask.created_at.desc()).offset(skip).limit(size).all()
         
         items = []

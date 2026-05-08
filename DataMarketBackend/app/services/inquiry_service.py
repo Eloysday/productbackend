@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from app.db.models import DataMarketInquiry
 from app.schemas.inquiry import InquiryCreate
 from datetime import datetime
@@ -40,35 +41,61 @@ class InquiryService:
     def getList(self, db: Session, current: int = 1, size: int = 10, filters: dict = {}):
         skip = (current - 1) * size
         query = db.query(DataMarketInquiry)
-        
+
         if filters.get("order_no"):
             query = query.filter(DataMarketInquiry.order_no.contains(filters["order_no"]))
-        
+
         if filters.get("phone"):
             query = query.filter(DataMarketInquiry.contact.contains(filters["phone"]))
-        
+
         if filters.get("company"):
             query = query.filter(DataMarketInquiry.company.contains(filters["company"]))
-        
+
         if filters.get("email"):
             query = query.filter(DataMarketInquiry.email.contains(filters["email"]))
-        
+
         if filters.get("status") is not None:
             query = query.filter(DataMarketInquiry.status == filters["status"])
-        
+
         if filters.get("start_date"):
             query = query.filter(DataMarketInquiry.created_at >= filters["start_date"])
-        
+
         if filters.get("end_date"):
             query = query.filter(DataMarketInquiry.created_at <= filters["end_date"])
-        
-        total = query.count()
+
+        # 使用独立的计数查询，避免 SQLAlchemy 2.0 的 count() 问题
+        count_query = db.query(func.count(DataMarketInquiry.id))
+
+        # 重新应用过滤条件到计数查询
+        if filters.get("order_no"):
+            count_query = count_query.filter(DataMarketInquiry.order_no.contains(filters["order_no"]))
+
+        if filters.get("phone"):
+            count_query = count_query.filter(DataMarketInquiry.contact.contains(filters["phone"]))
+
+        if filters.get("company"):
+            count_query = count_query.filter(DataMarketInquiry.company.contains(filters["company"]))
+
+        if filters.get("email"):
+            count_query = count_query.filter(DataMarketInquiry.email.contains(filters["email"]))
+
+        if filters.get("status") is not None:
+            count_query = count_query.filter(DataMarketInquiry.status == filters["status"])
+
+        if filters.get("start_date"):
+            count_query = count_query.filter(DataMarketInquiry.created_at >= filters["start_date"])
+
+        if filters.get("end_date"):
+            count_query = count_query.filter(DataMarketInquiry.created_at <= filters["end_date"])
+
+        total = count_query.scalar() or 0
+
         inquiries = query\
             .order_by(DataMarketInquiry.created_at.desc())\
             .offset(skip)\
             .limit(size)\
             .all()
-        
+
         return {"total": total, "current": current, "size": size, "items": inquiries}
     
     def getAll(self, db: Session):
