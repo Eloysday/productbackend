@@ -38,7 +38,7 @@ class InquiryMultiItemVolumeUpdate(BaseModel):
 
 class InquiryResponse(BaseModel):
     id: int
-    order_no: str
+    orderNo: str = Field(alias="order_no")
     status: int
     tenant_id: Optional[str]
     company: str
@@ -48,16 +48,19 @@ class InquiryResponse(BaseModel):
     industry: str
     service_type: str
     is_labeled: str
-    transfer_method: Optional[str]
-    delivery_time: Optional[str]
-    urgent_desc: Optional[str]
+    transferMethod: Optional[str] = Field(alias="transfer_method")
+    deliveryTime: Optional[str] = Field(alias="delivery_time")
+    urgentDesc: Optional[str] = Field(alias="urgent_desc")
     comments: Optional[str]
-    estimated_volume: Optional[float]
-    service_fee: Optional[float]
-    delivery_fee: Optional[float]
-    deposit_fee: Optional[float]
-    total_price: Optional[float]
-    cart_items: Optional[str]
-    created_at: datetime
-    updated_at: datetime
-    completed_at: Optional[datetime]
+    estimatedVolume: Optional[float] = Field(alias="estimated_volume")
+    serviceFee: Optional[float] = Field(alias="service_fee")
+    deliveryFee: Optional[float] = Field(alias="delivery_fee")
+    depositFee: Optional[float] = Field(alias="deposit_fee")
+    totalPrice: Optional[float] = Field(alias="total_price")
+    cartItems: Optional[str] = Field(alias="cart_items")
+    createdAt: datetime = Field(alias="created_at")
+    updatedAt: datetime = Field(alias="updated_at")
+    completedAt: Optional[datetime] = Field(alias="completed_at")
+    
+    class Config:
+        populate_by_name = True
