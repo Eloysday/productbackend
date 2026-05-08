@@ -59,34 +59,34 @@ class DataMarketInquiry(Base):
     __tablename__ = "data_market_inquiries"
     
     id = Column(Integer, primary_key=True, autoincrement=True)
-    order_no = Column(String, unique=True, default="")
+    order_no = Column("orderNo", String, unique=True, default="")
     status = Column(Integer, default=0)
     tenant_id = Column(String)
     
     company = Column(String, nullable=False)
-    contact_name = Column(String)
+    contact_name = Column("contact_name", String)
     contact = Column(String, nullable=False)
     email = Column(String, nullable=False)
     industry = Column(String, default="无")
     
-    service_type = Column(String, default="general")
-    is_labeled = Column(String, default="no")
+    service_type = Column("service_type", String, default="general")
+    is_labeled = Column("is_labeled", String, default="no")
     
-    transfer_method = Column(String)
-    delivery_time = Column(String)
-    urgent_desc = Column(String)
+    transfer_method = Column("transfer_method", String)
+    delivery_time = Column("delivery_time", String)
+    urgent_desc = Column("urgent_desc", String)
     comments = Column(String)
     
-    estimated_volume = Column(Float)
-    service_fee = Column(Float)
-    delivery_fee = Column(Float)
-    deposit_fee = Column(Float)
-    total_price = Column(Float)
+    estimated_volume = Column("estimated_volume", Float)
+    service_fee = Column("service_fee", Float)
+    delivery_fee = Column("delivery_fee", Float)
+    deposit_fee = Column("deposit_fee", Float)
+    total_price = Column("total_price", Float)
     
-    cart_items = Column(String)
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
-    completed_at = Column(DateTime)
+    cart_items = Column("cart_items", String)
+    created_at = Column("created_at", DateTime, default=datetime.now)
+    updated_at = Column("updated_at", DateTime, default=datetime.now, onupdate=datetime.now)
+    completed_at = Column("completed_at", DateTime)
 
 class Category(Base):
     __tablename__ = "data_market_task_category"
