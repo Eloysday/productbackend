@@ -6,9 +6,8 @@ from app.core.response import successResponse, errorResponse
 from typing import Optional, List
 import random
 
-router = APIRouter(prefix="/tasks", tags=["tasks"])
+router = APIRouter(prefix="/tasks", tags=["tasks"], redirect_slashes=False)
 
-@router.get("/", include_in_schema=False)
 @router.get("")
 def get_tasks(db: Session = Depends(get_db)):
     try:

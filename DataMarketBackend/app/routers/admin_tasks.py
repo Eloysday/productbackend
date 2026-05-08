@@ -8,7 +8,6 @@ from typing import Optional, List
 
 router = APIRouter(prefix="/admin/tasks", tags=["admin_tasks"])
 
-@router.get("/", include_in_schema=False)
 @router.get("")
 def get_admin_task_list(
     current: int = Query(1, ge=1),
@@ -44,7 +43,6 @@ def get_admin_task_list(
     except Exception as e:
         return errorResponse(f"获取任务商品列表失败: {str(e)}")
 
-@router.post("/", include_in_schema=False)
 @router.post("")
 def create_admin_task(task: TaskCreate, db: Session = Depends(get_db)):
     try:
