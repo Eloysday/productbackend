@@ -8,7 +8,8 @@ from typing import Optional
 
 router = APIRouter(prefix="/inquiries", tags=["inquiries"])
 
-@router.get("/")
+@router.get("/", include_in_schema=False)
+@router.get("")
 def get_inquiries(
     current: int = Query(1, ge=1),
     size: int = Query(10, ge=1),
@@ -44,7 +45,8 @@ def get_all_inquiries(db: Session = Depends(get_db)):
     except Exception as e:
         return errorResponse(f"获取所有询价单失败: {str(e)}")
 
-@router.post("/")
+@router.post("/", include_in_schema=False)
+@router.post("")
 def create_inquiry(inquiry: InquiryCreate, db: Session = Depends(get_db)):
     try:
         if not inquiry.company or not inquiry.contact:

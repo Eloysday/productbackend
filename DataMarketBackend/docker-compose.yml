@@ -7,9 +7,9 @@ services:
       - .env
     environment:
       DEBUG: "false"
-      DATABASE_URL: sqlite:///./fastapi.db
     ports:
       - "8008:8000"
     volumes:
       - /opt/data/lumos_fastumi_data_market_logs:/code/app/logs
+      - /var/www/data-market-prod/data:/var/www/data-market-prod/data
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000

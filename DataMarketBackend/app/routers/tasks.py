@@ -8,7 +8,8 @@ import random
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
-@router.get("/")
+@router.get("/", include_in_schema=False)
+@router.get("")
 def get_tasks(db: Session = Depends(get_db)):
     try:
         tasks = task_service.getDataMarketTasks(db)
