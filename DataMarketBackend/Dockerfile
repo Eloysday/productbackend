@@ -1,13 +1,6 @@
 # 使用 docker.1ms.run 的 Python 3.10 镜像作为基础镜像
 FROM docker.1ms.run/library/python:3.10
 
-# 系统换源（保持不变）
-RUN echo 'deb https://mirrors.aliyun.com/debian trixie main' > /etc/apt/sources.list && \
-    echo 'deb https://mirrors.aliyun.com/debian trixie-updates main' >> /etc/apt/sources.list && \
-    apt-get update && \
-    apt-get install -y ffmpeg && \
-    rm -rf /var/lib/apt/lists/*
-
 WORKDIR /code
 COPY requirements.txt .
 
