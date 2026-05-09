@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.db.models import DataMarketInquiry
-from app.schemas.inquiry import InquiryCreate
+from app.schemas.inquiry import InquiryCreate, InquiryResponse
 from datetime import datetime
 import uuid
 
@@ -34,8 +34,8 @@ class InquiryService:
         db.add(new_inquiry)
         db.commit()
         db.refresh(new_inquiry)
-        
-        return new_inquiry
+
+        return InquiryResponse.model_validate(new_inquiry).model_dump(mode="json")
     
     def getList(self, db: Session, current: int = 1, size: int = 10, filters: dict = {}):
         skip = (current - 1) * size
@@ -95,53 +95,54 @@ class InquiryService:
             .limit(size)\
             .all()
 
-        return {"total": total, "current": current, "size": size, "items": inquiries}
+        items = [InquiryResponse.model_validate(item).model_dump(mode="json") for item in inquiries]
+        return {"total": total, "current": current, "size": size, "items": items}
     
     def getAll(self, db: Session):
         inquiries = db.query(DataMarketInquiry)\
             .order_by(DataMarketInquiry.created_at.desc())\
             .all()
-        return inquiries
+        return [InquiryResponse.model_validate(item).model_dump(mode="json") for item in inquiries]
     
     def updateStatus(self, db: Session, id: int, status: int):
         inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
         if not inquiry:
             return None
-        
+
         inquiry.status = status
         if status == 3:
             inquiry.completed_at = datetime.now()
-        
+
         db.commit()
         db.refresh(inquiry)
-        
-        return inquiry
+
+        return InquiryResponse.model_validate(inquiry).model_dump(mode="json")
     
     def getItemVolume(self, db: Session, id: int):
         inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
         if not inquiry:
             return None
-        
-        return inquiry
-    
+
+        return InquiryResponse.model_validate(inquiry).model_dump(mode="json")
+
     def updateItemVolume(self, db: Session, id: int, item_id: int, volume: float):
         inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
         if not inquiry:
             return None
-        
+
         db.commit()
         db.refresh(inquiry)
-        
-        return inquiry
-    
+
+        return InquiryResponse.model_validate(inquiry).model_dump(mode="json")
+
     def updateMultiItemVolume(self, db: Session, id: int, items: list):
         inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
         if not inquiry:
             return None
-        
+
         db.commit()
         db.refresh(inquiry)
-        
-        return inquiry
+
+        return InquiryResponse.model_validate(inquiry).model_dump(mode="json")
 
 inquiry_service = InquiryService()

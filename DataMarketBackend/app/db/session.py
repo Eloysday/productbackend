@@ -1,7 +1,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.types import TypeDecorator, Integer
-from datetime import datetime
+from datetime import datetime, timezone
 from app.core.config import settings
 
 
@@ -18,7 +18,7 @@ class IntegerDateTime(TypeDecorator):
 
     def process_result_value(self, value, dialect):
         if value is not None:
-            return datetime.fromtimestamp(value / 1000.0)
+            return datetime.fromtimestamp(value / 1000.0, tz=timezone.utc).replace(tzinfo=None)
         return None
 
 
