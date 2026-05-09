@@ -12,13 +12,13 @@ router = APIRouter(prefix="/inquiries", tags=["inquiries"])
 def get_inquiries(
     current: int = Query(1, ge=1),
     size: int = Query(10, ge=1),
-    order_no: Optional[str] = None,
+    order_no: Optional[str] = Query(None, alias="orderNo"),
     phone: Optional[str] = None,
     company: Optional[str] = None,
     email: Optional[str] = None,
     status: Optional[int] = None,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
+    start_date: Optional[str] = Query(None, alias="startDate"),
+    end_date: Optional[str] = Query(None, alias="endDate"),
     db: Session = Depends(get_db)
 ):
     try:
