@@ -36,8 +36,10 @@ class InquiryStatusUpdate(BaseModel):
 
 
 class InquiryItemVolumeUpdate(BaseModel):
-    item_id: int = Field(..., description="商品ID")
-    volume: Optional[float] = Field(None, description="交付量")
+    model_config = ConfigDict(populate_by_name=True)
+
+    item_id: str = Field(..., alias="itemId", description="商品SKU")
+    volume: Optional[float] = Field(None, alias="adjustedVolume", description="调整交付量")
 
 
 class InquiryMultiItemVolumeUpdate(BaseModel):

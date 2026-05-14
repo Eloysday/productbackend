@@ -4,6 +4,7 @@ from app.db.models import DataMarketInquiry
 from app.schemas.inquiry import InquiryCreate, InquiryResponse
 from datetime import datetime
 import uuid
+import json
 
 class InquiryService:
     def create(self, db: Session, payload: InquiryCreate):
@@ -125,10 +126,22 @@ class InquiryService:
 
         return InquiryResponse.model_validate(inquiry).model_dump(mode="json")
 
-    def updateItemVolume(self, db: Session, id: int, item_id: int, volume: float):
+    def updateItemVolume(self, db: Session, id: int, item_id: str, volume: float):
         inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
         if not inquiry:
             return None
+
+        if inquiry.cart_items:
+            try:
+                cart_items = json.loads(inquiry.cart_items)
+                if isinstance(cart_items, list):
+                    for item in cart_items:
+                        if isinstance(item, dict) and item.get("id") == item_id:
+                            item["volume"] = volume
+                            break
+                    inquiry.cart_items = json.dumps(cart_items)
+            except (json.JSONDecodeError, TypeError):
+                pass
 
         db.commit()
         db.refresh(inquiry)
@@ -139,6 +152,22 @@ class InquiryService:
         inquiry = db.query(DataMarketInquiry).filter(DataMarketInquiry.id == id).first()
         if not inquiry:
             return None
+
+        if inquiry.cart_items and isinstance(items, list):
+            try:
+                cart_items = json.loads(inquiry.cart_items)
+                if isinstance(cart_items, list):
+                    for update_item in items:
+                        item_id = update_item.get("item_id") or update_item.get("itemId")
+                        volume = update_item.get("volume") or update_item.get("adjustedVolume")
+                        if item_id is not None and volume is not None:
+                            for cart_item in cart_items:
+                                if isinstance(cart_item, dict) and cart_item.get("id") == item_id:
+                                    cart_item["volume"] = volume
+                                    break
+                    inquiry.cart_items = json.dumps(cart_items)
+            except (json.JSONDecodeError, TypeError):
+                pass
 
         db.commit()
         db.refresh(inquiry)
