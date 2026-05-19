@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(pip *)",
+      "PowerShell(netstat *)",
+      "PowerShell(docker rm datamarketbackend-fastapi-app-1 *)",
+      "PowerShell(docker rm *)",
+      "Bash(git checkout *)"
+    ]
+  }
+}

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FastUMI 数据商城</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f6fa;
+      color: #333;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { font-size: 20px; letter-spacing: 1px; }
+    header span { font-size: 13px; opacity: 0.6; }
+
+    .container { max-width: 1200px; margin: 32px auto; padding: 0 24px; }
+
+    /* 筛选栏 */
+    .filter-bar {
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-bar select, .filter-bar input {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      flex: 1;
+      min-width: 140px;
+    }
+    .filter-bar button {
+      padding: 8px 20px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .filter-bar button:hover { background: #4338ca; }
+
+    /* 商品列表 */
+    .section-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #1a1a2e;
+    }
+
+    .task-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+      margin-bottom: 40px;
+    }
+
+    .task-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      transition: transform .15s, box-shadow .15s;
+      cursor: pointer;
+    }
+    .task-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+
+    .task-card .name {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .task-card .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .task-card .tag {
+      background: #ede9fe;
+      color: #6d28d9;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+    .task-card .meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #888;
+    }
+    .task-card .views { color: #4f46e5; }
+
+    /* 询价弹窗 */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      padding: 32px;
+      width: 480px;
+      max-width: 95vw;
+      box-shadow: 0 8px 32px rgba(0,0,0,.18);
+    }
+    .modal h2 { font-size: 18px; margin-bottom: 20px; }
+    .modal .selected-task {
+      background: #f5f3ff;
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      color: #5b21b6;
+    }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 13px; color: #555; margin-bottom: 6px; }
+    .form-group input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .form-group input:focus { outline: none; border-color: #4f46e5; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+    .btn-cancel {
+      padding: 9px 20px;
+      background: #f3f4f6;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-submit {
+      padding: 9px 20px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-submit:hover { background: #4338ca; }
+
+    .toast {
+      position: fixed;
+      bottom: 32px; left: 50%;
+      transform: translateX(-50%);
+      background: #1a1a2e;
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      opacity: 0;
+      transition: opacity .3s;
+      pointer-events: none;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; }
+
+    .loading { text-align: center; padding: 60px; color: #aaa; font-size: 15px; }
+    .error-msg { color: #ef4444; font-size: 14px; padding: 16px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>FastUMI 数据商城</h1>
+  <span id="api-status">连接中...</span>
+</header>
+
+<div class="container">
+
+  <!-- 筛选栏 -->
+  <div class="filter-bar">
+    <select id="filter-industry">
+      <option value="">全部行业</option>
+    </select>
+    <select id="filter-data-type">
+      <option value="">全部数据类型</option>
+    </select>
+    <input id="filter-keyword" type="text" placeholder="搜索商品名称..." />
+    <button onclick="applyFilter()">筛选</button>
+    <button onclick="resetFilter()" style="background:#6b7280">重置</button>
+  </div>
+
+  <!-- 最新上架 -->
+  <div class="section-title">最新上架</div>
+  <div id="latest-grid" class="task-grid">
+    <div class="loading">加载中...</div>
+  </div>
+
+  <!-- 全部商品 -->
+  <div class="section-title">全部商品</div>
+  <div id="task-grid" class="task-grid">
+    <div class="loading">加载中...</div>
+  </div>
+
+</div>
+
+<!-- 询价弹窗 -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2>提交询价</h2>
+    <div class="selected-task" id="modal-task-name"></div>
+    <div class="form-group">
+      <label>公司名称 *</label>
+      <input id="f-company" type="text" placeholder="请输入公司名称" />
+    </div>
+    <div class="form-group">
+      <label>联系人 *</label>
+      <input id="f-contact" type="text" placeholder="请输入联系人姓名" />
+    </div>
+    <div class="form-group">
+      <label>手机号</label>
+      <input id="f-phone" type="text" placeholder="请输入手机号" />
+    </div>
+    <div class="form-group">
+      <label>邮箱</label>
+      <input id="f-email" type="text" placeholder="请输入邮箱" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-submit" onclick="submitInquiry()">提交</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const API = 'http://localhost:8002/api';
+  let allTasks = [];
+  let selectedTask = null;
+
+  // 检测 API 连通性
+  fetch(`http://localhost:8002/`)
+    .then(r => r.json())
+    .then(() => { document.getElementById('api-status').textContent = '✓ 后端已连接'; })
+    .catch(() => { document.getElementById('api-status').textContent = '✗ 后端未连接'; });
+
+  // 加载筛选选项
+  fetch(`${API}/tasks/filter`)
+    .then(r => r.json())
+    .then(res => {
+      if (!res.data) return;
+      const { industries = [], dataTypes = [] } = res.data;
+      const industryEl = document.getElementById('filter-industry');
+      const dataTypeEl = document.getElementById('filter-data-type');
+      industries.forEach(v => {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = v;
+        industryEl.appendChild(o);
+      });
+      dataTypes.forEach(v => {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = v;
+        dataTypeEl.appendChild(o);
+      });
+    });
+
+  // 加载最新上架
+  fetch(`${API}/tasks/latest-publish`)
+    .then(r => r.json())
+    .then(res => {
+      const grid = document.getElementById('latest-grid');
+      if (!res.data || !res.data.length) {
+        grid.innerHTML = '<div class="loading">暂无数据</div>'; return;
+      }
+      grid.innerHTML = res.data.slice(0, 4).map(renderCard).join('');
+    })
+    .catch(() => {
+      document.getElementById('latest-grid').innerHTML = '<div class="error-msg">加载失败</div>';
+    });
+
+  // 加载全部商品
+  function loadTasks() {
+    fetch(`${API}/tasks`)
+      .then(r => r.json())
+      .then(res => {
+        allTasks = res.data || [];
+        renderTasks(allTasks);
+      })
+      .catch(() => {
+        document.getElementById('task-grid').innerHTML = '<div class="error-msg">加载失败，请确认后端服务已启动</div>';
+      });
+  }
+
+  function renderTasks(tasks) {
+    const grid = document.getElementById('task-grid');
+    if (!tasks.length) {
+      grid.innerHTML = '<div class="loading">暂无商品</div>'; return;
+    }
+    grid.innerHTML = tasks.map(renderCard).join('');
+  }
+
+  function renderCard(t) {
+    const tags = (t.system_tags || []).slice(0, 3).map(tag =>
+      `<span class="tag">${tag}</span>`
+    ).join('');
+    return `
+      <div class="task-card" onclick="openModal(${JSON.stringify(t).replace(/"/g, '&quot;')})">
+        <div class="name" title="${t.name || ''}">${t.name || '未命名'}</div>
+        <div class="tags">${tags || '<span class="tag">暂无标签</span>'}</div>
+        <div class="meta">
+          <span>需求量: ${t.demand_count ?? '-'}</span>
+          <span class="views">👁 ${t.views ?? 0}</span>
+        </div>
+      </div>`;
+  }
+
+  function applyFilter() {
+    const industry = document.getElementById('filter-industry').value;
+    const dataType = document.getElementById('filter-data-type').value;
+    const keyword = document.getElementById('filter-keyword').value.trim().toLowerCase();
+    const filtered = allTasks.filter(t => {
+      const tags = (t.system_tags || []).map(s => s.toLowerCase());
+      const name = (t.name || '').toLowerCase();
+      if (industry && !tags.includes(industry.toLowerCase())) return false;
+      if (dataType && !tags.includes(dataType.toLowerCase())) return false;
+      if (keyword && !name.includes(keyword)) return false;
+      return true;
+    });
+    renderTasks(filtered);
+  }
+
+  function resetFilter() {
+    document.getElementById('filter-industry').value = '';
+    document.getElementById('filter-data-type').value = '';
+    document.getElementById('filter-keyword').value = '';
+    renderTasks(allTasks);
+  }
+
+  // 询价弹窗
+  function openModal(task) {
+    selectedTask = task;
+    document.getElementById('modal-task-name').textContent = `商品：${task.name}`;
+    document.getElementById('modal').classList.add('open');
+    // 增加浏览量
+    fetch(`${API}/tasks/${task.id}/views`, { method: 'POST' }).catch(() => {});
+  }
+
+  function closeModal() {
+    document.getElementById('modal').classList.remove('open');
+    ['f-company','f-contact','f-phone','f-email'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+  }
+
+  function submitInquiry() {
+    const company = document.getElementById('f-company').value.trim();
+    const contact = document.getElementById('f-contact').value.trim();
+    if (!company || !contact) { showToast('请填写公司名称和联系人'); return; }
+
+    const body = {
+      company,
+      contact,
+      phone: document.getElementById('f-phone').value.trim(),
+      email: document.getElementById('f-email').value.trim(),
+      items: selectedTask ? [{ task_id: selectedTask.id, task_name: selectedTask.name, volume: 0 }] : []
+    };
+
+    fetch(`${API}/inquiries`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+      .then(r => r.json())
+      .then(res => {
+        if (res.code === 200) {
+          showToast('询价提交成功！');
+          closeModal();
+        } else {
+          showToast(res.message || '提交失败');
+        }
+      })
+      .catch(() => showToast('网络错误，请重试'));
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  loadTasks();
+</script>
+</body>
+</html>
