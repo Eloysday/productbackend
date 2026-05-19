@@ -122,6 +122,8 @@ class DataMarketTask(Base):
     published_at = Column("publishedAt", IntegerDateTime)
     created_at = Column("createdAt", IntegerDateTime, default=datetime.now)
     updated_at = Column("updatedAt", IntegerDateTime, default=datetime.now, onupdate=datetime.now)
+    source_object_key = Column("source_object_key", String)
+    tenant_id = Column("tenantId", String)
     
     categories = relationship("Category", secondary=task_category_association, backref="tasks")
     tags = relationship("Tag", secondary=task_tag_association, backref="tasks")

@@ -4,7 +4,6 @@ from app.db.session import get_db
 from app.services.task_service import task_service
 from app.core.response import successResponse, errorResponse
 from typing import Optional, List
-import random
 
 router = APIRouter(prefix="/tasks", tags=["tasks"], redirect_slashes=False)
 
@@ -44,8 +43,7 @@ def get_task_views(id: str, db: Session = Depends(get_db)):
 @router.post("/{id}/views")
 def increment_task_views(id: str, db: Session = Depends(get_db)):
     try:
-        random_increment = random.randint(1, 5)
-        new_total = task_service.incrementTaskViews(db, id, random_increment)
+        new_total = task_service.incrementTaskViews(db, id, 1)
         return successResponse(new_total)
     except Exception as e:
         return errorResponse(f"更新浏览量失败: {str(e)}")

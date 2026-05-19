@@ -6,7 +6,7 @@ services:
     ports:
       - "8001:8000"
     environment:
-      - DATABASE_URL=sqlite:///./fastapi.db
+      - DATABASE_URL=sqlite:///./database.sqlite
       - ENV=development
       - DEBUG=true
     env_file:

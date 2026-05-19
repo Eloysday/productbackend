@@ -18,6 +18,7 @@ def get_admin_task_list(
     l1_name: Optional[str] = None,
     l2_name: Optional[str] = None,
     tags: Optional[str] = None,
+    tenant_id: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     try:
@@ -29,7 +30,8 @@ def get_admin_task_list(
             "name": name,
             "l1_name": l1_name,
             "l2_name": l2_name,
-            "tags": tags_list
+            "tags": tags_list,
+            "tenant_id": tenant_id
         }
         
         result = task_service.getAdminTaskList(db, current, size, filters)
@@ -110,3 +112,14 @@ def update_task_status(id: int, status_update: TaskStatusUpdate, db: Session = D
         return successResponse(updated_task)
     except Exception as e:
         return errorResponse(f"更新任务状态失败: {str(e)}")
+
+
+@router.patch("/{id}/tags")
+def update_task_tags(id: int, task: TaskUpdate, db: Session = Depends(get_db)):
+    try:
+        updated_task = task_service.updateAdminTaskInfo(db, id, task)
+        if not updated_task:
+            return errorResponse("任务不存在", 404)
+        return successResponse(updated_task)
+    except Exception as e:
+        return errorResponse(f"更新标签失败: {str(e)}")

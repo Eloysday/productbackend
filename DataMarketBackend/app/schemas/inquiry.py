@@ -43,7 +43,7 @@ class InquiryItemVolumeUpdate(BaseModel):
 
 
 class InquiryMultiItemVolumeUpdate(BaseModel):
-    items: List[dict] = Field(..., description="商品交付量列表")
+    itemsToUpdate: List[dict] = Field(..., alias="itemsToUpdate", description="商品交付量列表")
 
 
 class InquiryResponse(BaseModel):

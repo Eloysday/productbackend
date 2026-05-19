@@ -17,13 +17,14 @@ class TaskCreate(BaseModel):
     desc: Optional[str] = "暂无详细描述"
     duration: Optional[int] = 60
     operation_type: Optional[str] = "two_hand"
-    demand_count: Optional[int] = 100
+    demand_count: Optional[int] = Field(None, alias="demandCount", description="需求数量/库存")
     image: Optional[str] = ""
-    operate_steps: Optional[List[Any]] = []
-    category_ids: Optional[List[int]] = []
+    operate_steps: Optional[List[Any]] = Field([], alias="operateSteps", description="操作步骤")
+    category_ids: Optional[List[int]] = Field([], alias="categoryIds", description="分类ID列表")
     tag_ids: Optional[List[int]] = []
     status: Optional[int] = 0
     tenant_id: Optional[str] = None
+    source_object_key: Optional[str] = Field(None, alias="source_object_key", description="视频上传的 source_object_key")
 
 class TaskUpdate(BaseModel):
     name: Optional[str] = None
@@ -33,10 +34,11 @@ class TaskUpdate(BaseModel):
     operation_type: Optional[str] = None
     image: Optional[str] = None
     status: Optional[int] = None
-    operate_steps: Optional[List[Any]] = None
-    tag_ids: Optional[List[int]] = None
+    operate_steps: Optional[List[Any]] = Field(None, alias="operateSteps", description="操作步骤")
+    tag_ids: Optional[List[int]] = Field(None, alias="tagIds", description="标签ID列表")
     category_ids: Optional[List[int]] = None
     tenant_id: Optional[str] = None
+    source_object_key: Optional[str] = Field(None, alias="source_object_key", description="视频上传的 source_object_key")
 
 class TaskStatusUpdate(BaseModel):
     status: int = Field(..., description="状态值")
@@ -61,6 +63,7 @@ class TaskResponse(BaseModel):
     l1: List[str]
     l2: List[str]
     tags: List[str]
+    video_key: Optional[str]
 
 class TaskListResponse(BaseModel):
     total: int

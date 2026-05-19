@@ -85,7 +85,7 @@ def update_item_volume(id: int, update: InquiryItemVolumeUpdate, db: Session = D
 @router.patch("/{id}/mult-item-volume")
 def update_multi_item_volume(id: int, update: InquiryMultiItemVolumeUpdate, db: Session = Depends(get_db)):
     try:
-        updated_inquiry = inquiry_service.updateMultiItemVolume(db, id, update.items)
+        updated_inquiry = inquiry_service.updateMultiItemVolume(db, id, update.itemsToUpdate)
         if not updated_inquiry:
             return errorResponse("询价单不存在", 404)
         

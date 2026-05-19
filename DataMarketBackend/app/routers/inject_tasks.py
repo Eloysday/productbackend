@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.db.models import DataMarketTask, Category, Tag
 from app.data.all_tasks_data import allTasks
+from app.services.task_service import task_service
 from datetime import datetime
 import json
 
@@ -113,3 +114,29 @@ def inject_tasks(db: Session = Depends(get_db)):
         "success": True,
         "message": f"注入成功！数据库共新增 {create_count} 条，更新 {update_count} 条数据。"
     }
+
+@router.get("/marketing-tags-init")
+def marketing_tags_init(db: Session = Depends(get_db)):
+    """初始化营销标签：热销推荐、最新上架、为您推荐、最多播放"""
+    try:
+        created = task_service.initMarketingTags(db)
+        return {
+            "success": True,
+            "message": f"营销标签初始化完成，共创建 {len(created)} 个标签",
+            "created": created
+        }
+    except Exception as e:
+        return {"success": False, "message": f"初始化失败: {str(e)}"}
+
+@router.get("/system-tags-sync")
+def system_tags_sync(db: Session = Depends(get_db)):
+    """手动触发系统标签同步：标签17(最新上架)=7天内上架, 标签19(最多播放)=Top20"""
+    try:
+        result = task_service.syncSystemTags(db)
+        return {
+            "success": True,
+            "message": "系统标签同步完成",
+            "result": result
+        }
+    except Exception as e:
+        return {"success": False, "message": f"同步失败: {str(e)}"}
