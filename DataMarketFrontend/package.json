@@ -12,7 +12,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit --project .nuxt/tsconfig.app.json && vue-tsc --noEmit --skipLibCheck --project .nuxt/tsconfig.app.json",
-    "prepare": "cd .. && husky DataMarketFrontend/.husky"
+    "prepare": "cd .. && git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@nuxtjs/i18n": "^10.2.1",
@@ -28,13 +28,10 @@
     "onlyBuiltDependencies": ["@parcel/watcher", "esbuild", "sharp", "unrs-resolver"]
   },
   "devDependencies": {
-    "@commitlint/cli": "^19.8.1",
-    "@commitlint/config-conventional": "^19.8.1",
     "@nuxt/eslint": "^1.13.0",
     "eslint": "^9.39.2",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
-    "husky": "^9.1.7",
     "lint-staged": "^15.5.2",
     "prettier": "^3.8.1",
     "typescript": "^5.9.3",

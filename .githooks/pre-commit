@@ -1,0 +1,10 @@
+#!/bin/sh
+LINT_STAGED="DataMarketFrontend/node_modules/.bin/lint-staged"
+CONFIG="DataMarketFrontend/lint-staged.config.mjs"
+
+if [ -f "$LINT_STAGED" ]; then
+  "$LINT_STAGED" --config "$CONFIG"
+else
+  echo "提示: 前端依赖未安装，跳过代码格式检查"
+  echo "      如需启用，请在 DataMarketFrontend/ 执行 pnpm install"
+fi

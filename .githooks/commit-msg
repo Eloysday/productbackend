@@ -1,0 +1,33 @@
+#!/bin/sh
+msg=$(cat "$1")
+
+# 去掉首尾空白、忽略注释行
+first_line=$(echo "$msg" | grep -v '^#' | head -1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+
+# conventional commits: type(scope)?: subject
+pattern='^(feat|fix|chore|docs|refactor|style|test|ci|build|perf|revert)(\(.+\))?: .{1,100}$'
+
+if ! echo "$first_line" | grep -qE "$pattern"; then
+  echo ""
+  echo "  ✖  提交信息不符合规范，提交已中止"
+  echo ""
+  echo "  格式：<type>: <subject>"
+  echo "  示例：feat: 新增商品详情接口"
+  echo ""
+  echo "  合法 type："
+  echo "    feat      新功能"
+  echo "    fix       Bug 修复"
+  echo "    chore     构建/工具/依赖变更"
+  echo "    docs      文档"
+  echo "    refactor  重构"
+  echo "    style     格式（不影响逻辑）"
+  echo "    test      测试"
+  echo "    ci        CI/CD"
+  echo "    build     构建系统"
+  echo "    perf      性能优化"
+  echo "    revert    回滚"
+  echo ""
+  echo "  你的提交信息：$first_line"
+  echo ""
+  exit 1
+fi

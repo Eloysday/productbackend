@@ -1,1 +1,0 @@
-DataMarketFrontend/node_modules/.bin/lint-staged --config DataMarketFrontend/lint-staged.config.mjs
