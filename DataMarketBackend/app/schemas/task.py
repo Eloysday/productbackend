@@ -23,7 +23,6 @@ class TaskCreate(BaseModel):
     category_ids: Optional[List[int]] = Field([], alias="categoryIds", description="分类ID列表")
     tag_ids: Optional[List[int]] = []
     status: Optional[int] = 0
-    tenant_id: Optional[str] = None
     source_object_key: Optional[str] = Field(None, alias="source_object_key", description="视频上传的 source_object_key")
 
 class TaskUpdate(BaseModel):
@@ -37,7 +36,6 @@ class TaskUpdate(BaseModel):
     operate_steps: Optional[List[Any]] = Field(None, alias="operateSteps", description="操作步骤")
     tag_ids: Optional[List[int]] = Field(None, alias="tagIds", description="标签ID列表")
     category_ids: Optional[List[int]] = None
-    tenant_id: Optional[str] = None
     source_object_key: Optional[str] = Field(None, alias="source_object_key", description="视频上传的 source_object_key")
 
 class TaskStatusUpdate(BaseModel):
@@ -59,7 +57,6 @@ class TaskResponse(BaseModel):
     published_at: Optional[datetime]
     created_at: datetime
     updated_at: datetime
-    tenant_id: Optional[str]
     l1: List[str]
     l2: List[str]
     tags: List[str]
