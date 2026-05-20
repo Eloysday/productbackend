@@ -22,7 +22,7 @@
           >
             <div class="card-image-wrapper">
               <img
-                :src="task.image"
+                :src="resolveImageUrl(task.image)"
                 alt="商品图片"
                 class="card-image"
                 loading="lazy"
@@ -109,7 +109,7 @@
 
           <div class="item-image-wrapper">
             <img
-              :src="item.image"
+              :src="resolveImageUrl(item.image)"
               class="item-image"
               loading="lazy"
               decoding="async"
@@ -579,6 +579,7 @@
   }
 
   const apiBaseUrl = useApiBase()
+  const { resolveImageUrl } = useImageUrl()
 
   const { data: allTasks } = await useFetch('/api/tasks', {
     baseURL: apiBaseUrl,

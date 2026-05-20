@@ -14,7 +14,7 @@
           <video
             ref="videoRef"
             :src="getVideoUrl(task?.id, task?.source_object_key)"
-            :poster="task?.image"
+            :poster="resolveImageUrl(task?.image ?? '')"
             :controls="isPlaying || isSeeking"
             muted
             preload="metadata"
@@ -375,6 +375,7 @@
   }
 
   const { public: { imageBaseUrl, videoBaseUrl } } = useRuntimeConfig()
+  const { resolveImageUrl } = useImageUrl()
 
   const getVideoUrl = (id: string, sourceObjectKey?: string) => {
     if (sourceObjectKey) return videoBaseUrl + sourceObjectKey
