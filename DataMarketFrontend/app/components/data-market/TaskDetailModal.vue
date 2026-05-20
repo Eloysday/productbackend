@@ -374,7 +374,9 @@
     }
   }
 
-  const { public: { imageBaseUrl, videoBaseUrl } } = useRuntimeConfig()
+  const {
+    public: { imageBaseUrl, videoBaseUrl },
+  } = useRuntimeConfig()
   const { resolveImageUrl } = useImageUrl()
 
   const getVideoUrl = (id: string, sourceObjectKey?: string) => {
