@@ -6,7 +6,7 @@ cursor = conn.cursor()
 
 # ====================== 你只需要改这里 ======================
 TABLE_NAME = "data_market_task"
-FIELD_NAME = "videoStatus"  # 例如：file_url   
+FIELD_NAME = "tenantId"  # 例如：file_url   
 # ==========================================================
 
 # 执行删除字段

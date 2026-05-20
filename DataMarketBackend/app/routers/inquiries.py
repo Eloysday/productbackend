@@ -19,7 +19,6 @@ def get_inquiries(
     status: Optional[int] = None,
     start_date: Optional[str] = Query(None, alias="startDate"),
     end_date: Optional[str] = Query(None, alias="endDate"),
-    tenant_id: Optional[str] = Query(None, alias="tenantId"),
     db: Session = Depends(get_db)
 ):
     try:
@@ -30,8 +29,7 @@ def get_inquiries(
             "email": email,
             "status": status,
             "start_date": start_date,
-            "end_date": end_date,
-            "tenant_id": tenant_id
+            "end_date": end_date
         }
         result = inquiry_service.getList(db, current, size, filters)
         return successResponse(result)
