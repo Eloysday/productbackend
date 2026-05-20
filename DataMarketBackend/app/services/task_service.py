@@ -14,35 +14,38 @@ def _full_image_url(path: str) -> str:
     return path
 
 
+def _parse_desc(task: DataMarketTask) -> list:
+    if task.desc and task.desc != '暂无详细描述':
+        return task.desc.split('→')
+    return []
+
+
+def _parse_operate_steps(task: DataMarketTask) -> list:
+    if task.operate_steps:
+        try:
+            return json.loads(task.operate_steps)
+        except Exception:
+            pass
+    return []
+
+
 class TaskService:
     def getDataMarketTasks(self, db: Session):
         tasks = db.query(DataMarketTask).filter(DataMarketTask.status == 1).all()
         return self.formatDataMarketTasks(tasks)
-    
+
     def formatDataMarketTasks(self, tasks):
         result = []
         for task in tasks:
-            l1l2_set = set()
-            for cat in task.categories:
-                if cat.parent:
-                    l1l2_set.add(f"{cat.parent.name}/{cat.name}")
-            
-            desc_list = []
-            if task.desc and task.desc != '暂无详细描述':
-                desc_list = task.desc.split('→')
-            
-            operate_steps = []
-            if task.operate_steps:
-                try:
-                    operate_steps = json.loads(task.operate_steps)
-                except:
-                    operate_steps = []
-            
+            l1l2_set = {
+                f"{cat.parent.name}/{cat.name}"
+                for cat in task.categories if cat.parent
+            }
             result.append({
                 "uid": task.uid,
                 "id": task.sku,
                 "name": task.name,
-                "desc": desc_list,
+                "desc": _parse_desc(task),
                 "duration": task.duration,
                 "operation_type": task.operation_type,
                 "demand_count": task.demand_count,
@@ -50,7 +53,8 @@ class TaskService:
                 "tags": [t.name for t in task.tags],
                 "l1l2Ids": list(l1l2_set),
                 "status": task.status,
-                "operate_steps": operate_steps
+                "operate_steps": _parse_operate_steps(task),
+                "source_object_key": task.source_object_key,
             })
         return result
     
@@ -114,20 +118,6 @@ class TaskService:
         
         items = []
         for task in tasks:
-            l1_list = [c.name for c in task.categories if not c.parent_id]
-            l2_list = [c.name for c in task.categories if c.parent_id]
-            
-            desc_list = []
-            if task.desc and task.desc != '暂无详细描述':
-                desc_list = task.desc.split('→')
-            
-            operate_steps = []
-            if task.operate_steps:
-                try:
-                    operate_steps = json.loads(task.operate_steps)
-                except:
-                    operate_steps = []
-            
             items.append({
                 "id": task.id,
                 "sku": task.sku,
@@ -135,14 +125,14 @@ class TaskService:
                 "duration": task.duration,
                 "demandCount": task.demand_count,
                 "image": _full_image_url(task.image),
-                "desc": desc_list,
+                "desc": _parse_desc(task),
                 "status": task.status,
                 "createdAt": task.created_at,
-                "l1": l1_list,
-                "l2": l2_list,
+                "l1": [c.name for c in task.categories if not c.parent_id],
+                "l2": [c.name for c in task.categories if c.parent_id],
                 "tags": [t.name for t in task.tags],
-                "operate_steps": operate_steps,
-                "source_object_key": task.source_object_key
+                "operate_steps": _parse_operate_steps(task),
+                "source_object_key": task.source_object_key,
             })
         
         return {"total": total, "items": items}
