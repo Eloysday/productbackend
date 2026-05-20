@@ -9,6 +9,7 @@ export default defineNuxtConfig({
         process.env.NUXT_PUBLIC_IMAGE_BASE_URL ||
         'https://data-market-qa.tos-cn-beijing.volces.com/',
       apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'http://localhost:8006',
+      videoBaseUrl: process.env.NUXT_PUBLIC_VIDEO_BASE_URL || 'https://delivery.lumosbot.tech/',
     },
   },
   app: {

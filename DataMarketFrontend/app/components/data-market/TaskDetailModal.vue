@@ -13,7 +13,7 @@
         <div class="video-section group">
           <video
             ref="videoRef"
-            :src="getVideoUrl(task?.id)"
+            :src="getVideoUrl(task?.id, task?.source_object_key)"
             :poster="task?.image"
             :controls="isPlaying || isSeeking"
             muted
@@ -374,9 +374,11 @@
     }
   }
 
-  const getVideoUrl = (id: string) => {
-    console.log(id)
-    return 'https://data-market-qa.tos-cn-beijing.volces.com/' + id + '.mp4'
+  const { public: { imageBaseUrl, videoBaseUrl } } = useRuntimeConfig()
+
+  const getVideoUrl = (id: string, sourceObjectKey?: string) => {
+    if (sourceObjectKey) return videoBaseUrl + sourceObjectKey
+    return imageBaseUrl + id + '.mp4'
   }
 
   const getHandType = (tags: string[]) => {
