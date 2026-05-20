@@ -10,6 +10,8 @@ services:
       NUXT_PUBLIC_APP_ENV: development
       PNPM_HOME: /pnpm
       NODE_COMPILE_CACHE: /tmp/node-compile-cache
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "300"
     volumes:
       - ./DataMarketFrontend:/workspace/frontend
       - frontend_node_modules:/workspace/frontend/node_modules

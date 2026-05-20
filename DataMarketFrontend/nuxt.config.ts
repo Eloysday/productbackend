@@ -69,6 +69,15 @@ export default defineNuxtConfig({
       alwaysRedirect: false,
     },
   },
+  vite: {
+    server: {
+      watch: {
+        usePolling: true,
+        interval: 300,
+      },
+    },
+  },
+
   ssr: true,
   nitro: {
     prerender: {

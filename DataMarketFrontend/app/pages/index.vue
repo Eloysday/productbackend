@@ -222,11 +222,11 @@
                 <div class="form-group-inline">
                   <label><span class="required">*</span> 手机号</label>
                   <input
-                    v-model="formData.phone"
+                    v-model="formData.contact"
                     type="text"
                     placeholder="您的手机号"
                     class="form-control"
-                    :class="{ 'input-error': formErrors.phone }"
+                    :class="{ 'input-error': formErrors.contact }"
                     @blur="validatePhone"
                   />
                 </div>
@@ -818,7 +818,7 @@
 
   const formData = ref({
     company: '',
-    phone: '',
+    contact: '',
     email: '',
     industry: '',
     transfer_method: '火山云',
@@ -832,7 +832,7 @@
 
   const formErrors = ref({
     company: false,
-    phone: false,
+    contact: false,
     email: false,
     industry: false,
     urgent_desc: false,
@@ -889,8 +889,7 @@
   }
 
   const validatePhone = () => {
-    const regex = /^(13[0-9]|14[01456789]|15[0-35-9]|16[2567]|17[235678]|18[0-9]|19[0-35-9])\d{8}$/
-    formErrors.value.phone = !regex.test(formData.value.phone)
+    formErrors.value.contact = !/^\d+$/.test(formData.value.contact.trim())
   }
 
   const validateEmail = () => {
@@ -933,9 +932,7 @@
   // 提交按钮高亮与最后校验
   const isFormValid = computed(() => {
     const isCompanyValid = formData.value.company.trim() !== ''
-    const phoneRegex =
-      /^(13[0-9]|14[01456789]|15[0-35-9]|16[2567]|17[235678]|18[0-9]|19[0-35-9])\d{8}$/
-    const isPhoneValid = phoneRegex.test(formData.value.phone)
+    const isPhoneValid = /^\d+$/.test(formData.value.contact.trim())
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     const isEmailValid = emailRegex.test(formData.value.email)
     const isIndustryValid = [
@@ -982,31 +979,43 @@
     })
 
     const inquires_ayload = {
-      ...formData.value,
-      cartItems: processedCartItems,
-      estimatedDataVolume: estimatedDataVolume.value,
-      cartTotalPrice: cartTotalPrice.value,
-      deliveryFee: deliveryFee.value,
-      depositFee: depositFee.value,
-      finalTotalPrice: finalTotalPrice.value,
+      company: formData.value.company,
+      contact: formData.value.contact,
+      email: formData.value.email,
+      industry: formData.value.industry,
+      service_type: formData.value.service_type,
+      is_labeled: formData.value.is_labeled,
+      transfer_method: formData.value.transfer_method,
+      delivery_time: formData.value.delivery_time,
+      urgent_desc: formData.value.urgent_delivery_description,
+      comments: formData.value.comments,
+      cart_items: JSON.stringify(processedCartItems),
+      estimated_volume: estimatedDataVolume.value,
+      service_fee: cartTotalPrice.value,
+      delivery_fee: deliveryFee.value,
+      deposit_fee: depositFee.value,
+      total_price: finalTotalPrice.value,
     }
-    // console.log(inquires_ayload)
-
-    await $fetch('/api/inquiries', {
-      baseURL: apiBaseUrl,
-      method: 'POST',
-      body: inquires_ayload,
-    }).catch((err) => console.error('数据库保存异常:', err))
 
     try {
-      // 清除数据，进入成功界面
+      const res = await $fetch<{ code: number; msg: string }>('/api/inquiries', {
+        baseURL: apiBaseUrl,
+        method: 'POST',
+        body: inquires_ayload,
+      })
+
+      if (res.code !== 0) {
+        throw new Error(res.msg || '提交失败')
+      }
+
+      // 提交成功，清除数据进入成功界面
       isSubmitSuccess.value = true
       cart.value = []
       localStorage.removeItem(CART_STORAGE_KEY)
 
       formData.value = {
         company: '',
-        phone: '',
+        contact: '',
         email: '',
         transfer_method: '火山云',
         industry: '',
@@ -1016,8 +1025,8 @@
         service_type: 'general',
         is_labeled: 'no',
       } as any
-    } catch (error) {
-      console.error('邮件发送失败:', error)
+    } catch (error: any) {
+      console.error('提交失败:', error)
       alert('抱歉，提交失败，请稍后重试或直接联系我们。')
     } finally {
       isSubmitting.value = false
