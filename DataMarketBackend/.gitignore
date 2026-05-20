@@ -19,11 +19,6 @@ venv/
 logs/
 *.log
 
-# Misc
-.DS_Store
-.idea/
-.vscode/
-
 # SQLite database
 *.db
 *.sqlite
@@ -31,6 +26,3 @@ logs/
 
 # Docker
 docker-compose.override.yml
-
-#CLAUDE
-.claude/
