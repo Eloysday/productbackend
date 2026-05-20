@@ -14,20 +14,24 @@ cp -a "${SRC_DIR}/." "${BUILD_DIR}/"
 cd "${BUILD_DIR}"
 
 if [ -f package.json ]; then
-  if [ -f package-lock.json ]; then
-    npm ci
+  # 安装 pnpm 9（兼容 Node 22，无 build script 限制）
+  npm install -g pnpm@9 --prefer-offline 2>/dev/null || true
+
+  if [ -f pnpm-lock.yaml ]; then
+    pnpm install --frozen-lockfile
   else
-    npm install
+    pnpm install
   fi
 
-  npm run build
+  # SSG 静态生成
+  pnpm generate
 
-  if [ ! -d dist ]; then
-    echo "Frontend build finished, but dist directory was not found." >&2
+  PUBLISH_DIR="${BUILD_DIR}/.output/public"
+
+  if [ ! -d "${PUBLISH_DIR}" ]; then
+    echo "Frontend build finished, but .output/public was not found." >&2
     exit 1
   fi
-
-  PUBLISH_DIR="${BUILD_DIR}/dist"
 else
   echo "No package.json found. Publishing static frontend files directly."
   PUBLISH_DIR="${BUILD_DIR}"

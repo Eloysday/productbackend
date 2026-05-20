@@ -110,14 +110,12 @@ docker compose -f docker-compose.qa.yml run --rm frontend-build
 
 ## 本地开发环境
 
-本地开发使用根目录 `docker-compose.dev.yml`：
+本地开发使用根目录 `docker-compose.dev.yml`，一条命令同时启动前后端：
 
-- 前端开发服务：`http://localhost:5173`
-- 后端 API：`http://localhost:8001`
-- 前端 `/api` 会代理到 compose 内部的后端服务
-- 后端开启 `uvicorn --reload`
-- 前端如果有 `package.json` 且包含 `dev` script，会执行 `npm run dev -- --host 0.0.0.0`
-- 当前只有 `index.html` 时，会启动一个 Node 静态开发服务
+- 前端（Nuxt dev）：`http://localhost:3000`
+- 后端（FastAPI）：`http://localhost:8006`，Swagger：`http://localhost:8006/docs`
+- 后端开启 `uvicorn --reload`，修改代码自动热重载
+- 前端用 pnpm 安装依赖并启动 `nuxt dev`
 
 首次启动前准备后端环境变量：
 
@@ -127,34 +125,35 @@ DATABASE_URL=sqlite:////code/data/database.sqlite
 EOF
 ```
 
-dev 数据库会持久化到宿主机：
+dev 数据库持久化到宿主机：
 
 ```text
 DataMarketBackend/data/database.sqlite
 ```
 
-启动：
-
-```bash
-docker compose -f docker-compose.dev.yml up
-```
-
-后台启动：
+启动（后台）：
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d
-```
-
-停止：
-
-```bash
-docker compose -f docker-compose.dev.yml down
 ```
 
 查看日志：
 
 ```bash
 docker compose -f docker-compose.dev.yml logs -f
+```
+
+仅查看某个服务的日志：
+
+```bash
+docker compose -f docker-compose.dev.yml logs -f frontend-dev
+docker compose -f docker-compose.dev.yml logs -f fastapi-app
+```
+
+停止：
+
+```bash
+docker compose -f docker-compose.dev.yml down
 ```
 
 ## 前端构建逻辑

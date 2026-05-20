@@ -23,6 +23,9 @@
     "@nuxt/image": "2.0.0",
     "@hcaptcha/vue3-hcaptcha": "1.3.0"
   },
+  "pnpm": {
+    "onlyBuiltDependencies": ["@parcel/watcher", "esbuild", "sharp", "unrs-resolver"]
+  },
   "devDependencies": {
     "@nuxt/eslint": "^1.13.0",
     "eslint": "^9.39.2",

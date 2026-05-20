@@ -30,3 +30,6 @@ data/
 *.db
 
 .eslintcache
+
+# Node compile cache (generated at runtime, not for version control)
+node-compile-cache/
