@@ -1,6 +1,7 @@
 services:
   frontend-build:
     image: m.daocloud.io/docker.io/library/node:22-bookworm-slim
+    pull_policy: missing
     restart: "no"
     working_dir: /workspace/frontend
     environment:

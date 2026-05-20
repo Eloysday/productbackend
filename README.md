@@ -162,6 +162,7 @@ docker compose -f docker-compose.dev.yml down
 
 ```yaml
 image: m.daocloud.io/docker.io/library/node:20-bookworm-slim
+pull_policy: missing
 command: sh /usr/local/bin/build-frontend
 ```
 
