@@ -245,6 +245,7 @@
 <script setup lang="ts">
   import { ref, computed, watch } from 'vue'
   import { getDisplayViews } from '../../utils/tools.js'
+  console.log('getDisplayViews:', getDispldsayViews)
 
   const props = defineProps({
     visible: { type: Boolean, default: false },
