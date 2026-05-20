@@ -12,7 +12,6 @@ class InquiryCreate(BaseModel):
     contact: str = Field(..., description="电话/微信")
     email: str = Field(..., description="企业邮箱")
     industry: Optional[str] = "无"
-    tenant_id: Optional[str] = None
 
     service_type: Optional[str] = "general"
     is_labeled: Optional[str] = "no"

@@ -18,7 +18,6 @@ def get_admin_task_list(
     l1_name: Optional[str] = None,
     l2_name: Optional[str] = None,
     tags: Optional[str] = None,
-    tenant_id: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     try:
@@ -30,8 +29,7 @@ def get_admin_task_list(
             "name": name,
             "l1_name": l1_name,
             "l2_name": l2_name,
-            "tags": tags_list,
-            "tenant_id": tenant_id
+            "tags": tags_list
         }
         
         result = task_service.getAdminTaskList(db, current, size, filters)
