@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sqlite3 *)",
+      "Bash(python3 *)",
+      "Bash(/c/Users/lumos/AppData/Roaming/Trae CN/ModularData/ai-agent/vm/tools/app/sqlite/sqlite3.exe *)",
+      "Bash(Get-ChildItem D:\\\\lumos_fastumi_data_market -Directory)",
+      "Bash(Select-Object Name)",
+      "Bash(python *)",
+      "PowerShell(Test-Path *)"
+    ]
+  }
+}
