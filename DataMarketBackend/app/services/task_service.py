@@ -8,12 +8,6 @@ import json
 CDN_BASE_URL = "https://data-market-qa.tos-cn-beijing.volces.com/"
 
 
-def _full_image_url(path: str) -> str:
-    if path and not path.startswith("http"):
-        return CDN_BASE_URL + path
-    return path
-
-
 class TaskService:
     def getDataMarketTasks(self, db: Session):
         tasks = db.query(DataMarketTask).filter(DataMarketTask.status == 1).all()
@@ -46,7 +40,7 @@ class TaskService:
                 "duration": task.duration,
                 "operation_type": task.operation_type,
                 "demand_count": task.demand_count,
-                "image": _full_image_url(task.image),
+                "image": task.image,
                 "tags": [t.name for t in task.tags],
                 "l1l2Ids": list(l1l2_set),
                 "status": task.status,
@@ -134,7 +128,7 @@ class TaskService:
                 "name": task.name,
                 "duration": task.duration,
                 "demandCount": task.demand_count,
-                "image": _full_image_url(task.image),
+                "image": task.image,
                 "desc": desc_list,
                 "status": task.status,
                 "createdAt": task.created_at,
@@ -322,7 +316,7 @@ class TaskService:
                 "id": task.id,
                 "sku": task.sku,
                 "name": task.name,
-                "image": _full_image_url(task.image),
+                "image": task.image,
                 "industry": industry,
                 "taskTags": task_tags,
                 "passCount": task.demand_count,
