@@ -255,12 +255,12 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const API = 'http://localhost:8002/api';
+  const API = '/api';
   let allTasks = [];
   let selectedTask = null;
 
   // 检测 API 连通性
-  fetch(`http://localhost:8002/`)
+  fetch(`${API}/tasks/filter`)
     .then(r => r.json())
     .then(() => { document.getElementById('api-status').textContent = '✓ 后端已连接'; })
     .catch(() => { document.getElementById('api-status').textContent = '✗ 后端未连接'; });

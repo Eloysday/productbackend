@@ -1,0 +1,23 @@
+services:
+  frontend-build:
+    image: m.daocloud.io/docker.io/library/node:20-bookworm-slim
+    restart: "no"
+    working_dir: /workspace/frontend
+    volumes:
+      - ./DataMarketFrontend:/workspace/frontend:ro
+      - ./deploy/build-frontend.sh:/usr/local/bin/build-frontend:ro
+      - /var/www/data-market-prod-frontend:/workspace/output
+    command: sh /usr/local/bin/build-frontend
+
+  lumos_fastumi_data_market-app:
+    build: ./DataMarketBackend
+    image: lumos_fastumi_data_market
+    restart: unless-stopped
+    env_file:
+      - ./DataMarketBackend/.env
+    ports:
+      - "8008:8000"
+    volumes:
+      - /opt/data/lumos_fastumi_data_market_logs:/code/app/logs
+      - /var/www/data-market-prod/data:/var/www/data-market-prod/data
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
