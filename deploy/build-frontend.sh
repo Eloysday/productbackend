@@ -4,6 +4,8 @@ set -eu
 SRC_DIR="${SRC_DIR:-/workspace/frontend}"
 BUILD_DIR="${BUILD_DIR:-/tmp/data-market-frontend-build}"
 OUT_DIR="${OUT_DIR:-/workspace/output}"
+# qa | prod（默认 prod）
+APP_ENV="${APP_ENV:-prod}"
 
 echo "Preparing frontend build from ${SRC_DIR}"
 
@@ -23,8 +25,8 @@ if [ -f package.json ]; then
     pnpm install
   fi
 
-  # SSG 静态生成
-  pnpm generate
+  # SSG 静态生成（APP_ENV=qa → generate:qa，其余 → generate:prod）
+  pnpm run "generate:${APP_ENV}"
 
   PUBLISH_DIR="${BUILD_DIR}/.output/public"
 

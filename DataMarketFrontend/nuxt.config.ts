@@ -7,7 +7,7 @@ export default defineNuxtConfig({
       appEnv: process.env.NUXT_PUBLIC_APP_ENV || 'development',
       tosBaseUrl:
         process.env.NUXT_PUBLIC_TOS_BASE_URL || 'https://data-market-qa.tos-cn-beijing.volces.com/',
-      apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'http://localhost:8006',
+      apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL ?? '',
       deliveryBaseUrl:
         process.env.NUXT_PUBLIC_DELIVERY_BASE_URL || 'https://delivery.lumosbot.tech/',
     },
@@ -39,6 +39,10 @@ export default defineNuxtConfig({
   devServer: {
     port: 3000,
     host: '0.0.0.0',
+  },
+
+  imports: {
+    dirs: ['composables/api'],
   },
 
   // 模块配置

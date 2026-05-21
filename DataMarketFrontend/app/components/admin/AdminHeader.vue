@@ -14,7 +14,7 @@
     <div class="header-content">
       <h1>{{ t('admin.contentManagement') }}</h1>
       <div class="header-right">
-        <LanguageSwitcher />
+        <!-- <LanguageSwitcher /> -->
         <div v-if="admin" class="user-info">
           <span class="username">{{ admin.username }}</span>
           <button class="btn-logout" @click="handleLogout">{{ t('common.logout') }}</button>

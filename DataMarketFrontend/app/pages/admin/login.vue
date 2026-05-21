@@ -42,7 +42,7 @@
       <div class="login-header">
         <h1>{{ t('auth.loginTitle') }}</h1>
         <p>{{ t('auth.loginSubtitle') }}</p>
-        <LanguageSwitcher class="lang-switcher" />
+        <!-- <LanguageSwitcher class="lang-switcher" /> -->
       </div>
 
       <form class="login-form" @submit.prevent="handleLogin">

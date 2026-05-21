@@ -57,7 +57,7 @@
           </div>
 
           <div class="header-right">
-            <LanguageSwitcher />
+            <!-- <LanguageSwitcher /> -->
             <button class="cart-btn" @click="toggleCart">
               <span class="cart-icon"
                 ><img src="/images/data-market/general/cart.png" alt="cart_icon"
