@@ -26,9 +26,9 @@ if [ -f package.json ]; then
   npm install -g pnpm@10 2>/dev/null || true
 
   if [ -f pnpm-lock.yaml ]; then
-    pnpm install --frozen-lockfile
+    pnpm install --frozen-lockfile --ignore-scripts
   else
-    pnpm install
+    pnpm install --ignore-scripts
   fi
 
   # SSG 静态生成（APP_ENV=qa → generate:qa，其余 → generate:prod）
