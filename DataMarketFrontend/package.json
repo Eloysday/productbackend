@@ -5,6 +5,8 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev --dotenv .env.development",
+    "dev:qa": "nuxt dev --dotenv .env.qa",
+    "dev:prod": "nuxt dev --dotenv .env.production",
     "generate": "nuxt generate --dotenv .env.production",
     "generate:qa": "nuxt generate --dotenv .env.qa",
     "generate:prod": "nuxt generate --dotenv .env.production",

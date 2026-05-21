@@ -135,8 +135,8 @@
                 <div class="spec-item">
                   <span class="spec-label">硬件详情</span
                   ><span class="spec-val"
-                    ><a href="https://fastumi.lumosbot.tech/pro" target="_blank"
-                      >https://fastumi.lumosbot.tech/pro/</a
+                    ><a href="https://lumosumi.lumosbot.tech/pro" target="_blank"
+                      >https://lumosumi.lumosbot.tech/pro/</a
                     ></span
                   >
                 </div>
