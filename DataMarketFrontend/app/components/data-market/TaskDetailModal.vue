@@ -375,13 +375,13 @@
   }
 
   const {
-    public: { imageBaseUrl, videoBaseUrl },
+    public: { tosBaseUrl, deliveryBaseUrl },
   } = useRuntimeConfig()
   const { resolveImageUrl } = useImageUrl()
 
   const getVideoUrl = (id: string, sourceObjectKey?: string) => {
-    if (sourceObjectKey) return videoBaseUrl + sourceObjectKey
-    return imageBaseUrl + id + '.mp4'
+    if (sourceObjectKey) return deliveryBaseUrl + sourceObjectKey
+    return tosBaseUrl + id + '.mp4'
   }
 
   const getHandType = (tags: string[]) => {
