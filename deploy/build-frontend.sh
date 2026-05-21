@@ -7,7 +7,13 @@ OUT_DIR="${OUT_DIR:-/workspace/output}"
 # qa | prod（默认 prod）
 APP_ENV="${APP_ENV:-prod}"
 
-echo "Preparing frontend build from ${SRC_DIR}"
+# 校验 APP_ENV 取值
+case "${APP_ENV}" in
+  qa|prod) ;;
+  *) echo "ERROR: APP_ENV must be 'qa' or 'prod', got '${APP_ENV}'" >&2; exit 1 ;;
+esac
+
+echo "Preparing frontend build [APP_ENV=${APP_ENV}] from ${SRC_DIR}"
 
 rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}" "${OUT_DIR}"
@@ -16,8 +22,8 @@ cp -a "${SRC_DIR}/." "${BUILD_DIR}/"
 cd "${BUILD_DIR}"
 
 if [ -f package.json ]; then
-  # 安装 pnpm 9（兼容 Node 22，无 build script 限制）
-  npm install -g pnpm@9 --prefer-offline 2>/dev/null || true
+  # 安装 pnpm 10（与 pnpm-lock.yaml 版本一致）
+  npm install -g pnpm@10 2>/dev/null || true
 
   if [ -f pnpm-lock.yaml ]; then
     pnpm install --frozen-lockfile
