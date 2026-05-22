@@ -19,10 +19,10 @@ else
   echo "数据库文件不存在，跳过备份：${DB_FILE}"
 fi
 
-echo "[2/5] 强制同步到远端 develop（会丢弃本地未提交修改和未跟踪文件）..."
+echo "[2/5] 强制同步到远端 dev（会丢弃本地未提交修改和未跟踪文件）..."
 git fetch origin
-git checkout -f develop
-git reset --hard origin/develop
+git checkout -f dev
+git reset --hard origin/dev
 git clean -fd
 
 echo "[3/5] 重建后端镜像..."
