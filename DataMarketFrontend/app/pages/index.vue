@@ -478,7 +478,15 @@
   // ================= 筛选与搜索状态 =================
   const selectedL1 = ref<string | null>(null)
   const selectedL2 = ref<string | null>(null)
-  const selectedSort = ref('综合排序')
+  const selectedSort = ref('topConsole5')
+
+  // 排序 tab 的 i18n key 与后端存储的中文 tag 名对应关系
+  const SORT_TAG_NAMES: Record<string, string> = {
+    topConsole6: '热销推荐',
+    topConsole7: '最新上架',
+    topConsole8: '为您推荐',
+    topConsole9: '最多播放',
+  }
 
   const openDetailModal = (task: any) => {
     currentDetailTask.value = task
@@ -1102,10 +1110,13 @@
     // 3. 营销标签过滤 (Filter)
     // ==========================================
     // 只要不是"综合排序"，就严格过滤出包含对应 Tag 的商品
-    if (selectedSort.value !== '综合排序') {
-      const taggedResult = result.filter((t: any) => t.tags?.includes(selectedSort.value))
-      if (taggedResult.length > 10) {
-        result = taggedResult
+    if (selectedSort.value !== 'topConsole5') {
+      const tagName = SORT_TAG_NAMES[selectedSort.value]
+      if (tagName) {
+        const taggedResult = result.filter((t: any) => t.tags?.includes(tagName))
+        if (taggedResult.length > 10) {
+          result = taggedResult
+        }
       }
     }
 
@@ -1115,12 +1126,12 @@
     result = [...result] // 拷贝数组，避免直接突变原始数据
 
     switch (selectedSort.value) {
-      case '热销推荐':
+      case 'topConsole6': // 热销推荐
         // 优先按销量(需求量/库存)从高到低倒序
         result.sort((a: any, b: any) => (b.demand_count || 0) - (a.demand_count || 0))
         break
 
-      case '最新上架':
+      case 'topConsole7': // 最新上架
         // 严格按上架时间新到旧排序 (优先用 publishedAt，兜底用 createdAt)
         result.sort((a: any, b: any) => {
           const timeA = new Date(a.publishedAt || a.createdAt || 0).getTime()
@@ -1129,13 +1140,13 @@
         })
         break
 
-      case '最多播放':
+      case 'topConsole9': // 最多播放
         // 按浏览量从高到低排序
         result.sort((a: any, b: any) => getDisplayViews(b) - getDisplayViews(a))
         break
 
-      case '为您推荐':
-      case '综合排序':
+      case 'topConsole8': // 为您推荐
+      case 'topConsole5': // 综合排序
       default:
         // 保持后端默认顺序，无需额外排序
         break

@@ -193,6 +193,23 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
+### 2026-05-22 — 修复首页排序 tab 点击无效（i18n key 与字面量比对错位）
+
+**背景 / 触发**：用户反馈点击"综合排序 / 热销推荐 / 最新上架 / 为您推荐 / 最多播放"任一 tab 都不再触发筛选/排序。
+
+**改了什么**：
+- `app/pages/index.vue:481`：`selectedSort` 初值 `'综合排序'` → `'topConsole5'`
+- `app/pages/index.vue:483-489`：新增 `SORT_TAG_NAMES` 把 i18n key 映射到后端存的中文 tag 名（仅用于 `t.tags.includes(...)` 的过滤）
+- `app/pages/index.vue:1105-1142`：filter 判断和 switch case 全部从中文字面量改为 `topConsole5..9` i18n key
+
+**为什么这么做**：
+- `FilterSearchConsole.vue:109` 已把 `sortTabs` 改为 `['topConsole5'..'topConsole9']` 走 i18n，但 `pages/index.vue` 还在比对 `'综合排序'` 这种中文字面量 —— 永远不命中，所有分支变 dead。改用 i18n key 后中英文环境都不会再炸
+- 没有动 `FilterSearchConsole` 的内部数据结构，避免组件 API 改动牵涉更广
+
+**遗留 / 风险**：
+- 后端 tag 名仍是中文（"热销推荐"等），如果以后做 en-US 站点的真实数据本地化，需要再加一层 locale → tag-name 映射；现在 SORT_TAG_NAMES 写死中文是过渡方案
+- `FilterSearchConsole.vue:108` 注释掉的旧 sortTabs 数组没删，留着对照可以了解迁移历史，要不要清理由后续决定
+
 ### 2026-05-22 — 清理 DataMarketBackend 死代码与死表
 
 **背景 / 触发**：上一轮分析数据表设计时确认 `Admin` / `Product` / `Announcement` 三个 model 全仓库 0 引用，根目录还有两个一次性脚本字段已对不上 schema。用户要求先清理。
