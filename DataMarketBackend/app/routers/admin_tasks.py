@@ -18,10 +18,17 @@ def get_admin_task_list(
     l1_name: Optional[str] = None,
     l2_name: Optional[str] = None,
     tags: Optional[str] = None,
+    acquisition_unit_tags: Optional[str] = None,
+    gripper_type_tags: Optional[str] = None,
+    marketing_tags: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     try:
-        tags_list = tags.split(',') if tags else []
+        # 只有非空字符串才进行 split 操作，避免空字符串导致 [''] 的情况
+        tags_list = tags.split(',') if tags and tags.strip() else []
+        acquisition_unit_list = acquisition_unit_tags.split(',') if acquisition_unit_tags and acquisition_unit_tags.strip() else []
+        gripper_type_list = gripper_type_tags.split(',') if gripper_type_tags and gripper_type_tags.strip() else []
+        marketing_list = marketing_tags.split(',') if marketing_tags and marketing_tags.strip() else []
         
         filters = {
             "status": status,
@@ -29,7 +36,10 @@ def get_admin_task_list(
             "name": name,
             "l1_name": l1_name,
             "l2_name": l2_name,
-            "tags": tags_list
+            "tags": tags_list,
+            "acquisition_unit_tags": acquisition_unit_list,
+            "gripper_type_tags": gripper_type_list,
+            "marketing_tags": marketing_list
         }
         
         result = task_service.getAdminTaskList(db, current, size, filters)
