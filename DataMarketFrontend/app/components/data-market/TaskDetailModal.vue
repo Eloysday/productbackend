@@ -135,8 +135,8 @@
                 <div class="spec-item">
                   <span class="spec-label">硬件详情</span
                   ><span class="spec-val"
-                    ><a href="https://fastumi.lumosbot.tech/pro" target="_blank"
-                      >https://fastumi.lumosbot.tech/pro/</a
+                    ><a href="https://lumosumi.lumosbot.tech/pro" target="_blank"
+                      >https://lumosumi.lumosbot.tech/pro/</a
                     ></span
                   >
                 </div>
@@ -300,6 +300,7 @@
   const videoRef = ref<HTMLVideoElement | null>(null)
   // 真实浏览量状态
   const realViewCount = ref(0)
+  const { fetchViews, incrementViews } = useTaskViewsApi()
   // 监听弹窗打开和任务变化，触发浏览量逻辑
   watch(
     () => [props.visible, props.task?.id],
@@ -310,15 +311,11 @@
     }
   )
   const fetchAndIncrementViews = async (taskId: string) => {
-    const apiBaseUrl = useApiBase()
     try {
-      const data = await $fetch(`/api/tasks/${taskId}/views`, { baseURL: apiBaseUrl })
-      const tempTask = { id: taskId, viewCount: (data as any)?.data || 0 }
+      const data = await fetchViews(taskId)
+      const tempTask = { id: taskId, viewCount: data?.data || 0 }
       realViewCount.value = getDisplayViews(tempTask)
-
-      setTimeout(async () => {
-        await $fetch(`/api/tasks/${taskId}/views`, { baseURL: apiBaseUrl, method: 'POST' })
-      }, 500)
+      setTimeout(() => incrementViews(taskId), 500)
     } catch (e) {
       console.error('浏览量更新失败:', e)
     }
@@ -375,13 +372,13 @@
   }
 
   const {
-    public: { imageBaseUrl, videoBaseUrl },
+    public: { tosBaseUrl, deliveryBaseUrl },
   } = useRuntimeConfig()
   const { resolveImageUrl } = useImageUrl()
 
   const getVideoUrl = (id: string, sourceObjectKey?: string) => {
-    if (sourceObjectKey) return videoBaseUrl + sourceObjectKey
-    return imageBaseUrl + id + '.mp4'
+    if (sourceObjectKey) return deliveryBaseUrl + sourceObjectKey
+    return tosBaseUrl + id + '.mp4'
   }
 
   const getHandType = (tags: string[]) => {

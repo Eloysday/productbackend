@@ -578,23 +578,9 @@
     return tag.length > 5 ? tag.substring(0, 4) + '...' : tag
   }
 
-  const apiBaseUrl = useApiBase()
   const { resolveImageUrl } = useImageUrl()
-
-  const { data: allTasks } = await useFetch('/api/tasks', {
-    baseURL: apiBaseUrl,
-    server: false,
-    lazy: true,
-    transform: (res: any) => {
-      if (res && res.code === 0 && Array.isArray(res.data)) {
-        return res.data
-      }
-      return []
-    },
-    default: () => {
-      return []
-    },
-  })
+  const { data: allTasks } = await useTasks()
+  const { createInquiry } = useInquiriesApi()
 
   // 计价规则
   const calculatePrice = (operationType: string, duration: number, count: number) => {
@@ -737,7 +723,7 @@
   const getMaxStock = (item: any) => {
     let task = null
 
-    let taskList = []
+    let taskList: Task[] = []
     if (Array.isArray(allTasks.value)) {
       taskList = allTasks.value
     }
@@ -999,11 +985,7 @@
     }
 
     try {
-      const res = await $fetch<{ code: number; msg: string }>('/api/inquiries', {
-        baseURL: apiBaseUrl,
-        method: 'POST',
-        body: inquires_ayload,
-      })
+      const res = await createInquiry(inquires_ayload)
 
       if (res.code !== 0) {
         throw new Error(res.msg || '提交失败')

@@ -15,7 +15,7 @@
       </nav>
 
       <div class="header-right">
-        <LanguageSwitcher />
+        <!-- <LanguageSwitcher /> -->
 
         <button v-if="!isMobile" class="btn-contact">Contact Us</button>
 

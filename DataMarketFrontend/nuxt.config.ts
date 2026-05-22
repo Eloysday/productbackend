@@ -5,11 +5,11 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       appEnv: process.env.NUXT_PUBLIC_APP_ENV || 'development',
-      imageBaseUrl:
-        process.env.NUXT_PUBLIC_IMAGE_BASE_URL ||
-        'https://data-market-qa.tos-cn-beijing.volces.com/',
-      apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'http://localhost:8006',
-      videoBaseUrl: process.env.NUXT_PUBLIC_VIDEO_BASE_URL || 'https://delivery.lumosbot.tech/',
+      tosBaseUrl:
+        process.env.NUXT_PUBLIC_TOS_BASE_URL || 'https://data-market-qa.tos-cn-beijing.volces.com/',
+      apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL ?? '',
+      deliveryBaseUrl:
+        process.env.NUXT_PUBLIC_DELIVERY_BASE_URL || 'https://delivery.lumosbot.tech/',
     },
   },
   app: {
@@ -39,6 +39,10 @@ export default defineNuxtConfig({
   devServer: {
     port: 3000,
     host: '0.0.0.0',
+  },
+
+  imports: {
+    dirs: ['composables/api'],
   },
 
   // 模块配置
