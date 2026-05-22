@@ -1,5 +1,5 @@
-from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func, and_, or_
 from app.db.models import DataMarketTask, Category, Tag
 from app.schemas.task import TaskCreate, TaskUpdate
 from datetime import datetime, timedelta
@@ -91,7 +91,7 @@ class TaskService:
     
     def getAdminTaskList(self, db: Session, current: int = 1, size: int = 10, filters: dict = {}):
         skip = (current - 1) * size
-        query = db.query(DataMarketTask)
+        query = db.query(DataMarketTask).options(joinedload(DataMarketTask.tags), joinedload(DataMarketTask.categories))
 
         if filters.get("status") is not None:
             query = query.filter(DataMarketTask.status == filters["status"])
@@ -102,18 +102,44 @@ class TaskService:
         if filters.get("name"):
             query = query.filter(DataMarketTask.name.contains(filters["name"]))
 
+        # 处理分类过滤 - 使用子查询避免多次 JOIN
+        # 如果同时选择了L1和L2，只根据L2筛选（因为L2是L1的子分类）
         if filters.get("l2_name"):
-            query = query.join(DataMarketTask.categories).filter(Category.name == filters["l2_name"])
+            category_query = db.query(DataMarketTask.id).join(DataMarketTask.categories)
+            category_query = category_query.filter(Category.name == filters["l2_name"])
+            query = query.filter(DataMarketTask.id.in_(category_query))
         elif filters.get("l1_name"):
-            query = query.join(DataMarketTask.categories).filter(Category.name == filters["l1_name"])
+            category_query = db.query(DataMarketTask.id).join(DataMarketTask.categories)
+            category_query = category_query.filter(Category.name == filters["l1_name"])
+            query = query.filter(DataMarketTask.id.in_(category_query))
 
+        # 处理标签过滤 - 使用子查询避免多次 JOIN，每个分类内是 OR 关系，分类间是 AND 关系
         if filters.get("tags") and len(filters["tags"]) > 0:
-            for tag in filters["tags"]:
-                query = query.join(DataMarketTask.tags).filter(Tag.name == tag)
+            tag_query = db.query(DataMarketTask.id).join(DataMarketTask.tags)
+            tag_query = tag_query.filter(Tag.name.in_(filters["tags"]))
+            query = query.filter(DataMarketTask.id.in_(tag_query))
+        
+        # 采集单元标签（单臂、双臂等）- 同一分类内是 OR 关系
+        if filters.get("acquisition_unit_tags") and len(filters["acquisition_unit_tags"]) > 0:
+            acq_query = db.query(DataMarketTask.id).join(DataMarketTask.tags)
+            acq_query = acq_query.filter(Tag.name.in_(filters["acquisition_unit_tags"]))
+            query = query.filter(DataMarketTask.id.in_(acq_query))
+        
+        # 夹爪类型标签（平动夹爪、非平动夹爪等）- 同一分类内是 OR 关系
+        if filters.get("gripper_type_tags") and len(filters["gripper_type_tags"]) > 0:
+            grip_query = db.query(DataMarketTask.id).join(DataMarketTask.tags)
+            grip_query = grip_query.filter(Tag.name.in_(filters["gripper_type_tags"]))
+            query = query.filter(DataMarketTask.id.in_(grip_query))
+        
+        # 营销标签（热销推荐、最新上架等）- 同一分类内是 OR 关系
+        if filters.get("marketing_tags") and len(filters["marketing_tags"]) > 0:
+            mkt_query = db.query(DataMarketTask.id).join(DataMarketTask.tags)
+            mkt_query = mkt_query.filter(Tag.name.in_(filters["marketing_tags"]))
+            query = query.filter(DataMarketTask.id.in_(mkt_query))
 
         # 使用独立的计数查询，避免 SQLAlchemy 2.0 的 count() 问题
-        # 注意：由于涉及 join 操作，使用子查询方式来计数
-        total = query.order_by(None).count()
+        # 注意：由于涉及 join 操作，使用 distinct 来避免重复计数
+        total = query.order_by(None).distinct().count()
         tasks = query.order_by(DataMarketTask.created_at.desc()).offset(skip).limit(size).all()
         
         items = []

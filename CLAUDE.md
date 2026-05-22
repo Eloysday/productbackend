@@ -81,7 +81,6 @@ lumos_fastumi_data_market/
 
 - `DataMarketTask` — 商品，含分类（Category 多对多）和标签（Tag 多对多）
 - `DataMarketInquiry` — 询价订单，`cart_items` 字段存 JSON 字符串
-- `Admin` — 管理员（目前后端没有 auth 接口，仅表结构存在）
 - `Category` — 树形分类（L1/L2）
 - `Tag` — 营销标签
 
@@ -193,6 +192,41 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 ---
 
 ## 操作日志
+
+### 2026-05-22 — 修复首页排序 tab 点击无效（i18n key 与字面量比对错位）
+
+**背景 / 触发**：用户反馈点击"综合排序 / 热销推荐 / 最新上架 / 为您推荐 / 最多播放"任一 tab 都不再触发筛选/排序。
+
+**改了什么**：
+- `app/pages/index.vue:481`：`selectedSort` 初值 `'综合排序'` → `'topConsole5'`
+- `app/pages/index.vue:483-489`：新增 `SORT_TAG_NAMES` 把 i18n key 映射到后端存的中文 tag 名（仅用于 `t.tags.includes(...)` 的过滤）
+- `app/pages/index.vue:1105-1142`：filter 判断和 switch case 全部从中文字面量改为 `topConsole5..9` i18n key
+
+**为什么这么做**：
+- `FilterSearchConsole.vue:109` 已把 `sortTabs` 改为 `['topConsole5'..'topConsole9']` 走 i18n，但 `pages/index.vue` 还在比对 `'综合排序'` 这种中文字面量 —— 永远不命中，所有分支变 dead。改用 i18n key 后中英文环境都不会再炸
+- 没有动 `FilterSearchConsole` 的内部数据结构，避免组件 API 改动牵涉更广
+
+**遗留 / 风险**：
+- 后端 tag 名仍是中文（"热销推荐"等），如果以后做 en-US 站点的真实数据本地化，需要再加一层 locale → tag-name 映射；现在 SORT_TAG_NAMES 写死中文是过渡方案
+- `FilterSearchConsole.vue:108` 注释掉的旧 sortTabs 数组没删，留着对照可以了解迁移历史，要不要清理由后续决定
+
+### 2026-05-22 — 清理 DataMarketBackend 死代码与死表
+
+**背景 / 触发**：上一轮分析数据表设计时确认 `Admin` / `Product` / `Announcement` 三个 model 全仓库 0 引用，根目录还有两个一次性脚本字段已对不上 schema。用户要求先清理。
+
+**改了什么**：
+- 删除 `DataMarketBackend/dbpy.py`（一次性 ALTER TABLE 删 `tenantId` 字段的脚本，用完即弃）
+- 删除 `DataMarketBackend/test_api_write.py`（老的手测脚本，请求体字段如 `phone`、`cartItems`、`urgent_delivery_description` 等已和当前 `/api/inquiries` schema 不匹配，跑不通）
+- `app/db/models.py`：移除 `Admin` / `Product` / `Announcement` 三个 model class；同步清理不再使用的 `DateTime` import（剩余表全部用 `IntegerDateTime`）
+- `CLAUDE.md`：从"数据库模型"清单移除 `Admin` 一行
+
+**为什么这么做**：
+- 用户选择"只删模型不动数据库"——`Base.metadata.create_all` 只创建不删除，旧 `admins` / `products` / `announcements` 表在 sqlite 文件里会残留但不再被任何代码访问，零运行风险；后续如需彻底清除可手动 `DROP TABLE`
+- `Admin` 表虽然原本预留给后续 auth，但用户确认真做 auth 时再加回来更干净，省得它继续作为"以备将来"的迷雾
+
+**遗留 / 风险**：
+- sqlite 文件里仍会有 `admins` / `products` / `announcements` 三张空表（dev / qa / prod 全部环境），不影响运行；想完全删除需手动跑 `DROP TABLE`
+- 还未处理上一轮分析里的另外几个深层问题：`Tag` 表语义混用（属性枚举 + 业务标签 + 系统营销标签 17/19 魔法 ID）、Category 树形结构被字符串化、多 tag 筛选 join 有 SQL bug。下轮可针对这几项继续重构
 
 ### 2026-05-20 — 迁移 FastUMI_Home Nuxt 前端至 DataMarketFrontend，SSG 改造
 
