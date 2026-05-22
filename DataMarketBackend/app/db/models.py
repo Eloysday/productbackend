@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Table
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, Table
 from sqlalchemy.orm import relationship, declarative_base
 from datetime import datetime
 from app.db.session import IntegerDateTime
@@ -18,43 +18,6 @@ task_tag_association = Table(
     Column("A", Integer, ForeignKey("data_market_task.id")),
     Column("B", Integer, ForeignKey("data_market_task_tag.id"))
 )
-
-class Admin(Base):
-    __tablename__ = "admins"
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    username = Column(String, unique=True, nullable=False)
-    password_hash = Column(String, nullable=False)
-    email = Column(String, unique=True, nullable=False)
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
-
-class Announcement(Base):
-    __tablename__ = "announcements"
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    title = Column(String, nullable=False)
-    content = Column(String, nullable=False)
-    priority = Column(Integer, default=0)
-    status = Column(String, default="draft")
-    publish_date = Column(DateTime)
-    expire_date = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
-
-class Product(Base):
-    __tablename__ = "products"
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    name = Column(String, nullable=False)
-    description = Column(String)
-    category = Column(String)
-    price = Column(Integer)
-    image_url = Column(String)
-    status = Column(String, default="draft")
-    sort_order = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
 class DataMarketInquiry(Base):
     __tablename__ = "data_market_inquiries"
