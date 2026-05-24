@@ -49,7 +49,7 @@ def create_inquiry(inquiry: InquiryCreate, db: Session = Depends(get_db)):
     try:
         if not inquiry.company or not inquiry.contact:
             return errorResponse("关键联系信息缺失", 400)
-        
+
         new_inquiry = inquiry_service.create(db, inquiry)
         return successResponse(new_inquiry, "订单提交成功")
     except Exception as e:

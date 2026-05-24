@@ -2,6 +2,16 @@
 
 给后续 Claude 会话的项目工作指南。第一次进来请先读一遍。
 
+## 📚 配套文档（按用途分工）
+
+| 文档 | 用途 | 何时更新 |
+|------|------|----------|
+| `CLAUDE.md`（本文件） | 项目指南 + 每轮会话操作日志 | 每轮做了改动都要追加日志 |
+| `OPTIMIZATION_PLAN.md` | 设计/优化思路 + 进度速览表 | 调整优先级、勾掉已落地项、加新发现的问题 |
+| `DEPLOYMENT.md` | 部署流程 + env 变量参考 + 变更记录 | **改动 env / docker-compose / nginx / 构建脚本时必须同步更新** |
+
+新增 env 变量的三处同步规则:`config.py` 或 `nuxt.config.ts` → `.env.example` → `DEPLOYMENT.md` 第五节"环境变量参考"表。
+
 ## ⚠️ 强制：每次会话结束前都要写操作日志
 
 每一轮 Claude 会话**只要对仓库做了改动**，结束前必须在文末 `## 操作日志` 章节追加一条记录。规则：
@@ -193,7 +203,114 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
-### 2026-05-22 — 修复首页排序 tab 点击无效（i18n key 与字面量比对错位）
+### 2026-05-24 — 新增 DEPLOYMENT.md、文档分工与维护规则
+
+**背景 / 触发**:Phase 1/2 落地后部署相关信息散在对话里,需要落到独立文档,后续改部署有处可查、有规则保证不漂移。
+
+**改了什么**:
+- 新增 `DEPLOYMENT.md`(顶部带维护规则;含环境总览/部署架构/首次部署/日常变更场景 7 类/env 参考/回滚/常见故障/常用命令/变更记录)
+- `OPTIMIZATION_PLAN.md` 头部加"进度速览"表,逐项标记 ✅ 已落地 / 🟡 用户决定不做 / 🔵 未做
+- `CLAUDE.md` 头部加"配套文档"导航小节,明确三个文档分工 + 新增 env 的三处同步规则
+
+**为什么这么做**:
+- 三份文档职责不同:CLAUDE.md 是"指南 + 时间轴",OPTIMIZATION_PLAN 是"为什么 + 进度",DEPLOYMENT 是"怎么操作"。不重叠也不缺漏
+- DEPLOYMENT.md 头部的"维护规则"强调:每次改 env/docker/nginx 都要同步,否则文档会变成历史化石
+- 进度速览把 hCaptcha 后端校验 / CORS 白名单两项明确标"用户决定不做"(2026-05-24 决策),将来再过的人不会困惑
+
+**遗留 / 风险**:无,纯文档整理
+
+### 2026-05-24 — 落地 Phase 2:`status_count` 聚合接口 / 浏览量 cooldown
+
+**背景 / 触发**:用户要求继续推 Phase 2,目标"全部能热更上线、不动数据表"。中途用户决定 hCaptcha 后端校验和 CORS 白名单两项**不做**(保留 frontend-only 验证 + `allow_origins=["*"]`),其余落地。
+
+**改了什么**:
+- **后端**
+  - `task_service.getAdminTaskList`:抽出 `_applyAdminNonStatusFilters`,主响应一并返回 `status_count:{online, offline}`(基于非 status 筛选 GROUP BY 计数);删 4 处标签筛选的重复样板
+  - `routers/admin_tasks.get_admin_task_list` 透传 `status_count`
+  - `Settings` 仅多了 `CDN_BASE_URL`(env: `CDN_BASE_URL`,可选)
+- **manager_web**
+  - `ProductListRes` 类型加 `status_count?`
+  - `views/product/index.vue` 大幅简化:
+    - 删 `kw` 死参数(后端 admin_tasks 不接受)
+    - 删客户端"超抓 3 倍"逻辑:`size` 改成精确 `pagination.pageSize`,`current` 用实际页码
+    - 删 `allDataCache` + `applyClientFilter` + `loadTabCounts`;改用单次主响应里 `status_count` 更新 tab 计数
+    - tab 切换走服务端 `status` 筛选,不再客户端 filter
+    - 新增 `refreshStandbyCount`(只剩 standby 一个外部 count 请求)
+    - `handleSearch/handleTabChange/handlePageChange/handleSizeChange/doConfirm/confirmShelf` 全部简化:不再判断缓存命中
+    - `confirmShelf` 上架前的"客户端预检重复"删掉,依赖后端 SKU 唯一性校验(catch 分支保留"已存在"提示)
+- **DataMarketFrontend**
+  - `TaskDetailModal.vue` 浏览量 +1 加 sessionStorage cooldown(同一 sku 30 分钟只 +1 一次)
+- **`.env.example`** 同步加 `CDN_BASE_URL`(可选)
+
+**校验**:`py_compile` 后端全过;两个前端 `vue-tsc --skipLibCheck` + `eslint --quiet` + `prettier --check` 全过
+
+**为什么这么做**:
+- `status_count` 在同一筛选条件下 GROUP BY status 一次拿到,优于前端发 2 个独立 count;后端没新增字段,只在响应里加 key
+- 浏览量 cooldown 用 sessionStorage 而不是 localStorage——关闭浏览器即重置,既能挡住单页内反复打开,也不会永久限制(短期容忍)
+- manager_web 客户端分页/超抓拆掉后,代码体积净减 ~150 行,行为更可预测
+- hCaptcha 后端校验中途讨论后用户决定不做,保持 frontend-only 验证;同时 CORS 也保留 `*`(用户明确接受现状)。回滚痕迹:`requirements.txt` 不再加 httpx、`InquiryCreate` 无 captcha_token、`inquiries router` 仍 sync、`main.py` CORS 写死 `["*"]`
+
+**遗留 / 风险**:
+- 部署 env 几乎不需要新增:`CDN_BASE_URL` 可选(不配则用代码里的默认值,与现状一致)
+- 后端不需要加新依赖,可直接 `docker compose up --build` 或重启容器
+- manager_web 列表初次加载用户能感知到"首次切 tab 也要等服务端"(原本客户端切是瞬时),但单页请求数从 4-5 个降到 1-2 个,整体净优
+- `syncSystemTags` 仍跑在 main.py daemon thread;`Tag` 表加 `system_key` (Phase 3 高风险) 仍未做
+- hCaptcha 后端校验缺失这一项重新进入"遗留"清单(OPTIMIZATION_PLAN.md §5.1 之前已标记)
+
+### 2026-05-24 — 落地 OPTIMIZATION_PLAN.md Phase 1 + 后端低风险项
+
+**背景 / 触发**：用户对 OPTIMIZATION_PLAN.md 给"全权,无需确认"授权,要求开干。这一轮覆盖 "每项目立刻动手的一件事" + Phase 1 前端清理 + 部分 Phase 2 后端无风险改造。
+
+**改了什么**：
+- **DataMarketBackend**
+  - `task_service.getDataMarketTasks` 加 `joinedload(categories→parent, tags)`,把 `demand_count >= 100` 下沉到 SQL where(解决 N+1)
+  - `app/routers/tasks.py:get_tasks` 同步删掉 Python 层 `[t for t in tasks if t["demand_count"] >= 100]`
+  - `task_service.updateAdminTaskInfo / createAdminTask` 把对每个 tag_id/cat_id 单独 SELECT 改成一次 `Tag.id.in_(ids)` / `Category.id.in_(ids)`;L2 自动补 L1 用一次额外 IN
+  - `inquiry_service.getList` 把双写 7 个 filter 条件合成 `conditions = []`,列表查询和 count 共用
+  - 新增 `Settings.CDN_BASE_URL`(env: `CDN_BASE_URL`),task_service / inquiry schema 两份 CDN 常量合并
+- **DataMarketFrontend**
+  - 新增 `composables/usePricing.ts`,首页和 `TaskDetailModal.vue` 共用同一份完整价格矩阵;详情卡之前只有 general+no 一档(隐患)
+  - 新增 `composables/useMarketEnums.ts`:`INDUSTRY_OPTIONS` / `isValidIndustry` / `SORT_TAG_NAMES` / `isMarketingTag`
+  - `pages/index.vue`:行业枚举 3 处去重→`v-for INDUSTRY_OPTIONS` + `isValidIndustry`;SORT_TAG_NAMES 不再内嵌
+  - hCaptcha sitekey 入 `nuxt.config.runtimeConfig.public.hcaptchaSiteKey`(env `NUXT_PUBLIC_HCAPTCHA_SITE_KEY`),`.env.example` 同步
+- **lumos_fastumi_manager_web**
+  - 新增 `src/constants/dataMarket.ts`:`TAG_NAME_TO_ID`(19 项) / `mapTagNamesToIds` / `MARKETING_TAG_NAMES` / `isMarketingTag` / `VALID_OPERATION_TYPES` / `isValidOperationType`
+  - 新增 `src/utils/cdn.ts`:`CDN_DELIVERY_BASE` / `CDN_TOS_BASE`(env: `VITE_CDN_DELIVERY_URL` / `VITE_CDN_TOS_URL`) + `getImageUrl` / `getVideoUrl` / `toRelativePath`
+  - `views/product/index.vue` 全面替换:两份 `tagNameToIdMap` 删除→`mapTagNamesToIds`;4 处营销 tag 数组(script+template)→`isMarketingTag`;`validOperationTypes` →`isValidOperationType`;`getPreviewImageUrl` / `normalizeVideoUrl` 改为 `getImageUrl` / `getVideoUrl` 别名;模板 2 处 `delivery.lumosbot.tech` 硬编码→`getImageUrl()`;上传逻辑 relative path 提取→`toRelativePath`
+- 校验:`python -m py_compile` 后端全过;`vue-tsc --skipLibCheck` 两个前端项目都 0 业务错误(只剩 vue-router/volar 那个无关 peer 警告)
+
+**为什么这么做**:
+- 按 OPTIMIZATION_PLAN §8"每项目最该立刻动手的一件事"和 Phase 1 排序,挑改动小、TS/语法可校验、不破坏现有调用方的项目先做
+- 价格矩阵两份不一致(首页有 custom,详情弹窗只 general+no)属定时炸弹,优先处理
+- 后端 IN 改造和 inquiry getList 合并 filter 不动接口形态,纯重构,可立即上线
+- 标签 ID 字典暂仍前端写死(`TAG_NAME_TO_ID`),没改后端 Tag 表加 `system_key` 列,因为那是 Phase 3 高风险动作,需要先备份 sqlite 再做
+
+**遗留 / 风险**:
+- `Tag` 表加 `type / group_key / system_key` 列(Phase 3)未做;前端 `TAG_NAME_TO_ID` 集中化只解决了"重复"问题,没解决"前后端 id 双份维护"
+- 后端 `task_service` 仍写死 magic id 17/19(`syncSystemTags` / `updateAdminTaskInfo` 的 SYSTEM_TAG_IDS);Phase 3 完成后才能彻底去掉
+- 后端 `/api/admin/tasks` 还没有返回 `status_count`,manager_web 的 `loadTabCounts` 3 个并发 count 仍在(Phase 2 后端协议改造未做)
+- 商城 `/api/tasks` 仍无分页;`syncSystemTags` 仍跑在 daemon thread 里(扩 worker 会重复执行)
+- manager_web 的 `shelfCategoryData`(75 项硬编码 L2)未替换为 `getProductFilters()` 返回值——templete 里使用 `group.name` / `group.items`,改造需要同时调整模板循环结构,留下一轮
+
+### 2026-05-22 — 输出三项目联合优化方案 `OPTIMIZATION_PLAN.md`
+
+**背景 / 触发**：用户要求通读 DataMarketBackend / DataMarketFrontend / `D:\project\lumos_fastumi_manager_web`（后台管理 product 视图调用本仓库 API），针对硬编码和接口重复请求出一版优化方案。
+
+**改了什么**：
+- 新增根目录 `OPTIMIZATION_PLAN.md`：分 8 节系统梳理硬编码、接口请求风暴、数据模型缺陷、前端工程化、安全可观测性、改造路线图（4 个 Phase）、不建议做的事、每项目最该立刻动手的一件事。
+- 未改动任何代码（纯方案文档）。
+
+**为什么这么做**：
+- 三个项目都有大量硬编码（manager_web 重复 19 项 tagId map、shelfCategoryData 与后端 filter 双份维护、CDN 域名散落 8+ 处；商城首页价格矩阵在 pages/index.vue 和 TaskDetailModal.vue 各一份；后端 magic id 17/19）。
+- 接口设计缺陷导致后台单次切 tab 触发 4-5 个请求（主列表 size=500 + 3 个并发 count + 详情库存查询）。
+- `Tag` 表把属性 / 任务 / 营销三类语义混存只靠 magic id 区分；`Category` 树形被字符串化往返。
+- 价格矩阵两份不一致（首页有 custom，详情弹窗只 general+no），属定时炸弹，列入"立刻动手"清单。
+
+**遗留 / 风险**：
+- 方案只到设计层，未落代码；Phase 3（Tag 表重构 + Alembic）是高风险动作，必须先备份 sqlite。
+- 后端"系统标签同步线程"在 main.py 跑 daemon thread，多 worker 部署会重复执行，扩容前需迁外置 scheduler。
+
+
 
 **背景 / 触发**：用户反馈点击"综合排序 / 热销推荐 / 最新上架 / 为您推荐 / 最多播放"任一 tab 都不再触发筛选/排序。
 

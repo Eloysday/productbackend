@@ -10,6 +10,9 @@ export default defineNuxtConfig({
       apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL ?? '',
       deliveryBaseUrl:
         process.env.NUXT_PUBLIC_DELIVERY_BASE_URL || 'https://delivery.lumosbot.tech/',
+      // hCaptcha 公开 sitekey。默认值是历史使用的 key，生产改用 env 注入
+      hcaptchaSiteKey:
+        process.env.NUXT_PUBLIC_HCAPTCHA_SITE_KEY || 'f510fd54-c3ac-49d4-b380-484605f24a8e',
     },
   },
   app: {

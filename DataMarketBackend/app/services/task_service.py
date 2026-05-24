@@ -1,16 +1,15 @@
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, and_, or_
+from app.core.config import settings
 from app.db.models import DataMarketTask, Category, Tag
 from app.schemas.task import TaskCreate, TaskUpdate
 from datetime import datetime, timedelta
 import json
 
-CDN_BASE_URL = "https://data-market-qa.tos-cn-beijing.volces.com/"
-
 
 def _full_image_url(path: str) -> str:
     if path and not path.startswith("http"):
-        return CDN_BASE_URL + path
+        return settings.CDN_BASE_URL + path
     return path
 
 
@@ -31,7 +30,17 @@ def _parse_operate_steps(task: DataMarketTask) -> list:
 
 class TaskService:
     def getDataMarketTasks(self, db: Session):
-        tasks = db.query(DataMarketTask).filter(DataMarketTask.status == 1).all()
+        # joinedload 一次性带出 categories / tags，避免每个 task 触发 N 次 lazy load；
+        # demand_count >= 100 下沉到 SQL，减少传输和 router 层 list 推导
+        tasks = (
+            db.query(DataMarketTask)
+            .options(
+                joinedload(DataMarketTask.categories).joinedload(Category.parent),
+                joinedload(DataMarketTask.tags),
+            )
+            .filter(DataMarketTask.status == 1, DataMarketTask.demand_count >= 100)
+            .all()
+        )
         return self.formatDataMarketTasks(tasks)
 
     def formatDataMarketTasks(self, tasks):
@@ -89,58 +98,68 @@ class TaskService:
             })
         return result
     
-    def getAdminTaskList(self, db: Session, current: int = 1, size: int = 10, filters: dict = {}):
-        skip = (current - 1) * size
-        query = db.query(DataMarketTask).options(joinedload(DataMarketTask.tags), joinedload(DataMarketTask.categories))
-
-        if filters.get("status") is not None:
-            query = query.filter(DataMarketTask.status == filters["status"])
-
+    def _applyAdminNonStatusFilters(self, db: Session, query, filters: dict):
+        """把除 status 以外的筛选条件应用到 query 上。提取出来是为了让 status_count
+        和列表共用同一份非 status 筛选基础。"""
         if filters.get("sku"):
             query = query.filter(DataMarketTask.sku.contains(filters["sku"]))
-
         if filters.get("name"):
             query = query.filter(DataMarketTask.name.contains(filters["name"]))
 
-        # 处理分类过滤 - 使用子查询避免多次 JOIN
-        # 如果同时选择了L1和L2，只根据L2筛选（因为L2是L1的子分类）
+        # 分类过滤：同时选 L1 和 L2 时只按 L2 筛
         if filters.get("l2_name"):
-            category_query = db.query(DataMarketTask.id).join(DataMarketTask.categories)
-            category_query = category_query.filter(Category.name == filters["l2_name"])
-            query = query.filter(DataMarketTask.id.in_(category_query))
+            sub = db.query(DataMarketTask.id).join(DataMarketTask.categories).filter(
+                Category.name == filters["l2_name"]
+            )
+            query = query.filter(DataMarketTask.id.in_(sub))
         elif filters.get("l1_name"):
-            category_query = db.query(DataMarketTask.id).join(DataMarketTask.categories)
-            category_query = category_query.filter(Category.name == filters["l1_name"])
-            query = query.filter(DataMarketTask.id.in_(category_query))
+            sub = db.query(DataMarketTask.id).join(DataMarketTask.categories).filter(
+                Category.name == filters["l1_name"]
+            )
+            query = query.filter(DataMarketTask.id.in_(sub))
 
-        # 处理标签过滤 - 使用子查询避免多次 JOIN，每个分类内是 OR 关系，分类间是 AND 关系
-        if filters.get("tags") and len(filters["tags"]) > 0:
-            tag_query = db.query(DataMarketTask.id).join(DataMarketTask.tags)
-            tag_query = tag_query.filter(Tag.name.in_(filters["tags"]))
-            query = query.filter(DataMarketTask.id.in_(tag_query))
-        
-        # 采集单元标签（单臂、双臂等）- 同一分类内是 OR 关系
-        if filters.get("acquisition_unit_tags") and len(filters["acquisition_unit_tags"]) > 0:
-            acq_query = db.query(DataMarketTask.id).join(DataMarketTask.tags)
-            acq_query = acq_query.filter(Tag.name.in_(filters["acquisition_unit_tags"]))
-            query = query.filter(DataMarketTask.id.in_(acq_query))
-        
-        # 夹爪类型标签（平动夹爪、非平动夹爪等）- 同一分类内是 OR 关系
-        if filters.get("gripper_type_tags") and len(filters["gripper_type_tags"]) > 0:
-            grip_query = db.query(DataMarketTask.id).join(DataMarketTask.tags)
-            grip_query = grip_query.filter(Tag.name.in_(filters["gripper_type_tags"]))
-            query = query.filter(DataMarketTask.id.in_(grip_query))
-        
-        # 营销标签（热销推荐、最新上架等）- 同一分类内是 OR 关系
-        if filters.get("marketing_tags") and len(filters["marketing_tags"]) > 0:
-            mkt_query = db.query(DataMarketTask.id).join(DataMarketTask.tags)
-            mkt_query = mkt_query.filter(Tag.name.in_(filters["marketing_tags"]))
-            query = query.filter(DataMarketTask.id.in_(mkt_query))
+        # 四类标签：同组内 OR、组间 AND
+        for key in ("tags", "acquisition_unit_tags", "gripper_type_tags", "marketing_tags"):
+            names = filters.get(key)
+            if names:
+                sub = db.query(DataMarketTask.id).join(DataMarketTask.tags).filter(
+                    Tag.name.in_(names)
+                )
+                query = query.filter(DataMarketTask.id.in_(sub))
+        return query
 
-        # 使用独立的计数查询，避免 SQLAlchemy 2.0 的 count() 问题
-        # 注意：由于涉及 join 操作，使用 distinct 来避免重复计数
+    def getAdminTaskList(self, db: Session, current: int = 1, size: int = 10, filters: dict = {}):
+        skip = (current - 1) * size
+
+        # 1) 列表 query：在非 status 筛选基础上加 status（如有）
+        base_query = db.query(DataMarketTask).options(
+            joinedload(DataMarketTask.tags),
+            joinedload(DataMarketTask.categories),
+        )
+        base_query = self._applyAdminNonStatusFilters(db, base_query, filters)
+
+        query = base_query
+        if filters.get("status") is not None:
+            query = query.filter(DataMarketTask.status == filters["status"])
+
         total = query.order_by(None).distinct().count()
         tasks = query.order_by(DataMarketTask.created_at.desc()).offset(skip).limit(size).all()
+
+        # 2) status_count：基于非 status 筛选 GROUP BY status 计数
+        #    一次拿到 online / offline 两 tab 的总数，省掉前端 2 个并发 count 请求
+        status_id_subq = self._applyAdminNonStatusFilters(
+            db, db.query(DataMarketTask.id, DataMarketTask.status), filters
+        ).distinct().subquery()
+        status_rows = (
+            db.query(status_id_subq.c.status, func.count(status_id_subq.c.id))
+            .group_by(status_id_subq.c.status)
+            .all()
+        )
+        status_counts_map = {s: c for s, c in status_rows}
+        status_count = {
+            "online": int(status_counts_map.get(1, 0)),
+            "offline": int(status_counts_map.get(0, 0)),
+        }
         
         items = []
         for task in tasks:
@@ -160,8 +179,8 @@ class TaskService:
                 "operate_steps": _parse_operate_steps(task),
                 "source_object_key": task.source_object_key,
             })
-        
-        return {"total": total, "items": items}
+
+        return {"total": total, "items": items, "status_count": status_count}
     
     def toggleAdminTaskStatus(self, db: Session, id: int, status: int):
         task = db.query(DataMarketTask).filter(DataMarketTask.id == id).first()
@@ -232,32 +251,33 @@ class TaskService:
             SYSTEM_TAG_IDS = {17, 19}
             existing_system_tags = [t for t in task.tags if t.id in SYSTEM_TAG_IDS]
 
-            task.tags.clear()
-            for tag_id in data.tag_ids:
-                tag = db.query(Tag).filter(Tag.id == tag_id).first()
-                if tag:
-                    task.tags.append(tag)
+            # 一次性按 IN 取出所有需要的 Tag，替代 N 次 SELECT
+            new_tags = (
+                db.query(Tag).filter(Tag.id.in_(data.tag_ids)).all()
+                if data.tag_ids else []
+            )
+            task.tags = list(new_tags)
 
             for sys_tag in existing_system_tags:
                 if sys_tag not in task.tags:
                     task.tags.append(sys_tag)
-        
+
         if data.category_ids is not None and len(data.category_ids) > 0:
-            task.categories = []
-            added_category_ids = set()
-            
-            for cat_id in data.category_ids:
-                cat = db.query(Category).filter(Category.id == cat_id).first()
-                if cat and cat.id not in added_category_ids:
-                    task.categories.append(cat)
-                    added_category_ids.add(cat.id)
-                    
-                    # 如果是二级分类(L2)，自动添加其对应的一级分类(L1)
-                    if cat.parent_id:
-                        parent_cat = db.query(Category).filter(Category.id == cat.parent_id).first()
-                        if parent_cat and parent_cat.id not in added_category_ids:
-                            task.categories.append(parent_cat)
-                            added_category_ids.add(parent_cat.id)
+            # 一次性取出所有指定 category，并补全 L2 对应的 L1（同样合并为 IN 查询）
+            cats = db.query(Category).filter(Category.id.in_(data.category_ids)).all()
+            parent_ids = {c.parent_id for c in cats if c.parent_id}
+            if parent_ids:
+                parent_ids -= {c.id for c in cats}
+                if parent_ids:
+                    cats += db.query(Category).filter(Category.id.in_(parent_ids)).all()
+
+            seen = set()
+            unique_cats = []
+            for c in cats:
+                if c.id not in seen:
+                    unique_cats.append(c)
+                    seen.add(c.id)
+            task.categories = unique_cats
         
         db.commit()
         db.refresh(task)
@@ -291,25 +311,24 @@ class TaskService:
         )
         
         if payload.category_ids and len(payload.category_ids) > 0:
-            added_category_ids = set()
-            for cat_id in payload.category_ids:
-                cat = db.query(Category).filter(Category.id == cat_id).first()
-                if cat and cat.id not in added_category_ids:
-                    new_task.categories.append(cat)
-                    added_category_ids.add(cat.id)
-                    
-                    # 如果是二级分类(L2)，自动添加其对应的一级分类(L1)
-                    if cat.parent_id:
-                        parent_cat = db.query(Category).filter(Category.id == cat.parent_id).first()
-                        if parent_cat and parent_cat.id not in added_category_ids:
-                            new_task.categories.append(parent_cat)
-                            added_category_ids.add(parent_cat.id)
-        
+            # 同 updateAdminTaskInfo 的策略：一次 IN 取所有 category，再补全 L2 对应的 L1
+            cats = db.query(Category).filter(Category.id.in_(payload.category_ids)).all()
+            parent_ids = {c.parent_id for c in cats if c.parent_id}
+            if parent_ids:
+                parent_ids -= {c.id for c in cats}
+                if parent_ids:
+                    cats += db.query(Category).filter(Category.id.in_(parent_ids)).all()
+
+            seen = set()
+            for c in cats:
+                if c.id not in seen:
+                    new_task.categories.append(c)
+                    seen.add(c.id)
+
         if payload.tag_ids and len(payload.tag_ids) > 0:
-            for tag_id in payload.tag_ids:
-                tag = db.query(Tag).filter(Tag.id == tag_id).first()
-                if tag:
-                    new_task.tags.append(tag)
+            new_task.tags.extend(
+                db.query(Tag).filter(Tag.id.in_(payload.tag_ids)).all()
+            )
         
         db.add(new_task)
         db.commit()

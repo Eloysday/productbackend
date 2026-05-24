@@ -252,14 +252,9 @@
                   @blur="validateIndustry"
                 >
                   <option value="" disabled>请选择所属行业</option>
-                  <option value="工业">工业</option>
-                  <option value="物流">物流</option>
-                  <option value="医疗">医疗</option>
-                  <option value="教育">教育</option>
-                  <option value="科研">科研</option>
-                  <option value="农业">农业</option>
-                  <option value="餐饮">餐饮</option>
-                  <option value="家政">家政</option>
+                  <option v-for="opt in INDUSTRY_OPTIONS" :key="opt.value" :value="opt.value">
+                    {{ opt.label }}
+                  </option>
                 </select>
               </div>
             </div>
@@ -352,7 +347,7 @@
             </div>
             <div class="form-section hcaptcha-section">
               <vue-hcaptcha
-                sitekey="f510fd54-c3ac-49d4-b380-484605f24a8e"
+                :sitekey="hcaptchaSiteKey"
                 @verify="onCaptchaVerified"
                 @expired="onCaptchaExpired"
                 @error="onCaptchaExpired"
@@ -480,13 +475,9 @@
   const selectedL2 = ref<string | null>(null)
   const selectedSort = ref('topConsole5')
 
-  // 排序 tab 的 i18n key 与后端存储的中文 tag 名对应关系
-  const SORT_TAG_NAMES: Record<string, string> = {
-    topConsole6: '热销推荐',
-    topConsole7: '最新上架',
-    topConsole8: '为您推荐',
-    topConsole9: '最多播放',
-  }
+  // 业务枚举：行业、SORT_TAG_NAMES、营销标签 — 抽到 useMarketEnums
+  const { INDUSTRY_OPTIONS, isValidIndustry, SORT_TAG_NAMES } = useMarketEnums()
+  const hcaptchaSiteKey = config.public.hcaptchaSiteKey as string
 
   const openDetailModal = (task: any) => {
     currentDetailTask.value = task
@@ -590,46 +581,13 @@
   const { data: allTasks } = await useTasks()
   const { createInquiry } = useInquiriesApi()
 
-  // 计价规则
-  const calculatePrice = (operationType: string, duration: number, count: number) => {
-    const safeOpType = operationType || 'two_hand'
-    const safeDuration = duration || 30
-    const safeCount = count || 0
-
-    const BASE_PRICE_MATRIX: Record<string, Record<string, any>> = {
-      general: {
-        no: { '0-10': 0.66, '10-30': 0.78, '30-50': 0.99 },
-        yes: { '0-10': 0.88, '10-30': 1.0, '30-50': 1.28 },
-      },
-      custom: {
-        no: { '0-10': 1.88, '10-30': 2.28, '30-50': 2.88 },
-        yes: { '0-10': 2.56, '10-30': 3.28, '30-50': 3.88 },
-      },
-    }
-
-    const type = formData.value.service_type
-    const label = formData.value.is_labeled
-    const base = BASE_PRICE_MATRIX?.[type]?.[label]
-
-    // 动态计算该时长的单价
-    let unitPrice = 0
-    if (safeDuration <= 10) {
-      unitPrice = base['0-10']
-    } else if (safeDuration <= 30) {
-      unitPrice = base['10-30']
-    } else if (safeDuration <= 50) {
-      unitPrice = base['30-50']
-    } else {
-      // 超过50秒的每超过20秒累加一次d
-      const d = base['30-50'] - base['10-30']
-      const extraSteps = Math.ceil((safeDuration - 50) / 20)
-      unitPrice = base['30-50'] + extraSteps * d
-    }
-
-    // 单双手系数判定
-    const coefficient = safeOpType === 'one_hand' || safeOpType.includes('单') ? 1 : 1.8
-    return (unitPrice * safeCount * coefficient).toFixed(2)
-  }
+  // 计价规则：抽到 usePricing composable，与 TaskDetailModal 共用同一份矩阵
+  const { calculatePrice: basePriceCalc } = usePricing()
+  const calculatePrice = (operationType: string, duration: number, count: number) =>
+    basePriceCalc(operationType, duration, count, {
+      serviceType: formData.value.service_type as 'general' | 'custom',
+      isLabeled: formData.value.is_labeled as 'no' | 'yes',
+    })
 
   //  需求清单 - 购物车状态
   const cart = useState<any[]>('market-cart', () => [])
@@ -893,16 +851,7 @@
   }
 
   const validateIndustry = () => {
-    formErrors.value.industry = ![
-      '工业',
-      '物流',
-      '医疗',
-      '教育',
-      '科研',
-      '农业',
-      '餐饮',
-      '家政',
-    ].includes(formData.value.industry)
+    formErrors.value.industry = !isValidIndustry(formData.value.industry)
   }
 
   const validateUrgentDesc = () => {
@@ -930,16 +879,7 @@
     const isPhoneValid = /^\d+$/.test(formData.value.contact.trim())
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     const isEmailValid = emailRegex.test(formData.value.email)
-    const isIndustryValid = [
-      '工业',
-      '物流',
-      '医疗',
-      '教育',
-      '科研',
-      '农业',
-      '餐饮',
-      '家政',
-    ].includes(formData.value.industry)
+    const isIndustryValid = isValidIndustry(formData.value.industry)
     const isTransferValid = true
     const isDeliveryValid = formData.value.delivery_time !== ''
     const isUrgentValid =

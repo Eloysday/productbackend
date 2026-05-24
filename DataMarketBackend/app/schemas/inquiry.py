@@ -3,7 +3,7 @@ from typing import Optional, List, Any
 from datetime import datetime
 import json
 
-CDN_BASE_URL = "https://data-market-qa.tos-cn-beijing.volces.com/"
+from app.core.config import settings
 
 
 class InquiryCreate(BaseModel):
@@ -91,6 +91,6 @@ class InquiryResponse(BaseModel):
             if isinstance(item, dict) and "image" in item:
                 img = item["image"]
                 if img and isinstance(img, str) and not img.startswith("http"):
-                    item["image"] = CDN_BASE_URL + img
+                    item["image"] = settings.CDN_BASE_URL + img
 
         return items
