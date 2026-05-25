@@ -409,59 +409,54 @@ class TaskService:
         return self.getAdminFilterOptions(db)
 
     def initMarketingTags(self, db: Session):
-        """初始化 4 个营销标签，强制使用与前端 TAG_NAME_TO_ID 一致的固定 ID。
-        - 已存在且 ID 正确：跳过
-        - 已存在但 ID 不符：更新 name（将旧占位记录改名）
-        - 不存在：用 INSERT OR REPLACE 写入指定 ID
+        """强制将 4 个营销标签对齐到与前端 TAG_NAME_TO_ID 一致的固定 ID。
+        全程用原生 SQL 绕过 ORM UNIQUE 约束检查顺序问题：
+        1. 先删掉"名字相同但 ID 不对"的冲突行
+        2. INSERT OR REPLACE 写入目标 (id, name)，覆盖"ID 相同但名字不对"的行
         """
+        from sqlalchemy import text
+
+        TABLE = "data_market_task_tag"
         MARKETING_TAGS = [
             (19, '热销推荐'),
             (20, '最新上架'),
             (21, '为您推荐'),
             (22, '最多播放'),
         ]
+
         created = []
         updated = []
         skipped = []
 
         for tag_id, tag_name in MARKETING_TAGS:
-            by_id = db.query(Tag).filter(Tag.id == tag_id).first()
-            by_name = db.query(Tag).filter(Tag.name == tag_name).first()
+            by_id = db.execute(
+                text(f"SELECT id, name FROM {TABLE} WHERE id = :id"), {"id": tag_id}
+            ).fetchone()
+            by_name = db.execute(
+                text(f"SELECT id, name FROM {TABLE} WHERE name = :name"), {"name": tag_name}
+            ).fetchone()
 
             if by_id and by_id.name == tag_name:
                 skipped.append({"id": tag_id, "name": tag_name})
                 continue
 
-            if by_id:
-                # ID 已被其他名字占用，直接覆盖 name
-                by_id.name = tag_name
-                db.commit()
-                updated.append({"id": tag_id, "name": tag_name, "reason": "renamed"})
-                continue
-
-            if by_name:
-                # 名字存在但 ID 不对，无法安全原地修改 PK；用原生 SQL 插入指定 ID 后删旧行
+            # 删掉名字冲突但 ID 不同的行，避免 INSERT OR REPLACE 触发 UNIQUE name 约束
+            if by_name and by_name.id != tag_id:
                 db.execute(
-                    __import__('sqlalchemy').text(
-                        "INSERT OR REPLACE INTO tags (id, name) VALUES (:id, :name)"
-                    ),
-                    {"id": tag_id, "name": tag_name}
+                    text(f"DELETE FROM {TABLE} WHERE id = :id"), {"id": by_name.id}
                 )
-                if by_name.id != tag_id:
-                    db.delete(by_name)
-                db.commit()
-                updated.append({"id": tag_id, "name": tag_name, "reason": "id_fixed"})
-                continue
 
-            # 全新插入，指定 ID
+            # INSERT OR REPLACE 会替换掉 id 相同的旧行（无论旧 name 是什么）
             db.execute(
-                __import__('sqlalchemy').text(
-                    "INSERT INTO tags (id, name) VALUES (:id, :name)"
-                ),
+                text(f"INSERT OR REPLACE INTO {TABLE} (id, name) VALUES (:id, :name)"),
                 {"id": tag_id, "name": tag_name}
             )
             db.commit()
-            created.append({"id": tag_id, "name": tag_name})
+
+            if not by_id and not by_name:
+                created.append({"id": tag_id, "name": tag_name})
+            else:
+                updated.append({"id": tag_id, "name": tag_name})
 
         return {"created": created, "updated": updated, "skipped": skipped}
 
