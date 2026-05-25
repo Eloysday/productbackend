@@ -68,6 +68,14 @@ def create_admin_task(task: TaskCreate, db: Session = Depends(get_db)):
     except Exception as e:
         return errorResponse(str(e))
 
+@router.get("/skus")
+def get_admin_task_skus(db: Session = Depends(get_db)):
+    try:
+        skus = task_service.getAdminTaskSkus(db)
+        return successResponse(skus)
+    except Exception as e:
+        return errorResponse(f"获取商品 SKU 列表失败: {str(e)}")
+
 @router.get("/filter")
 def get_admin_filter_options(db: Session = Depends(get_db)):
     try:
