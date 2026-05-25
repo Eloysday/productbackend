@@ -397,6 +397,10 @@ class TaskService:
         db.refresh(task)
         return task
     
+    def getAdminTaskSkus(self, db: Session) -> list:
+        rows = db.query(DataMarketTask.sku).filter(DataMarketTask.sku.isnot(None)).all()
+        return [r.sku for r in rows if r.sku]
+
     def getFilterOptions(self, db: Session):
         return self.getAdminFilterOptions(db)
 
