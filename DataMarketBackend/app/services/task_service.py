@@ -409,18 +409,61 @@ class TaskService:
         return self.getAdminFilterOptions(db)
 
     def initMarketingTags(self, db: Session):
-        """初始化 4 个营销标签：热销推荐、最新上架、为您推荐、最多播放"""
-        marketing_tags = ['热销推荐', '最新上架', '为您推荐', '最多播放']
+        """初始化 4 个营销标签，强制使用与前端 TAG_NAME_TO_ID 一致的固定 ID。
+        - 已存在且 ID 正确：跳过
+        - 已存在但 ID 不符：更新 name（将旧占位记录改名）
+        - 不存在：用 INSERT OR REPLACE 写入指定 ID
+        """
+        MARKETING_TAGS = [
+            (19, '热销推荐'),
+            (20, '最新上架'),
+            (21, '为您推荐'),
+            (22, '最多播放'),
+        ]
         created = []
-        for tag_name in marketing_tags:
-            existing = db.query(Tag).filter(Tag.name == tag_name).first()
-            if not existing:
-                new_tag = Tag(name=tag_name)
-                db.add(new_tag)
+        updated = []
+        skipped = []
+
+        for tag_id, tag_name in MARKETING_TAGS:
+            by_id = db.query(Tag).filter(Tag.id == tag_id).first()
+            by_name = db.query(Tag).filter(Tag.name == tag_name).first()
+
+            if by_id and by_id.name == tag_name:
+                skipped.append({"id": tag_id, "name": tag_name})
+                continue
+
+            if by_id:
+                # ID 已被其他名字占用，直接覆盖 name
+                by_id.name = tag_name
                 db.commit()
-                db.refresh(new_tag)
-                created.append({"id": new_tag.id, "name": new_tag.name})
-        return created
+                updated.append({"id": tag_id, "name": tag_name, "reason": "renamed"})
+                continue
+
+            if by_name:
+                # 名字存在但 ID 不对，无法安全原地修改 PK；用原生 SQL 插入指定 ID 后删旧行
+                db.execute(
+                    __import__('sqlalchemy').text(
+                        "INSERT OR REPLACE INTO tags (id, name) VALUES (:id, :name)"
+                    ),
+                    {"id": tag_id, "name": tag_name}
+                )
+                if by_name.id != tag_id:
+                    db.delete(by_name)
+                db.commit()
+                updated.append({"id": tag_id, "name": tag_name, "reason": "id_fixed"})
+                continue
+
+            # 全新插入，指定 ID
+            db.execute(
+                __import__('sqlalchemy').text(
+                    "INSERT INTO tags (id, name) VALUES (:id, :name)"
+                ),
+                {"id": tag_id, "name": tag_name}
+            )
+            db.commit()
+            created.append({"id": tag_id, "name": tag_name})
+
+        return {"created": created, "updated": updated, "skipped": skipped}
 
     def syncSystemTags(self, db: Session):
         """同步系统标签：

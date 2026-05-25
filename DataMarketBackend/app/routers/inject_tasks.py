@@ -119,11 +119,15 @@ def inject_tasks(db: Session = Depends(get_db)):
 def marketing_tags_init(db: Session = Depends(get_db)):
     """初始化营销标签：热销推荐、最新上架、为您推荐、最多播放"""
     try:
-        created = task_service.initMarketingTags(db)
+        result = task_service.initMarketingTags(db)
         return {
             "success": True,
-            "message": f"营销标签初始化完成，共创建 {len(created)} 个标签",
-            "created": created
+            "message": (
+                f"营销标签初始化完成：新增 {len(result['created'])} 个，"
+                f"修正 {len(result['updated'])} 个，"
+                f"已存在跳过 {len(result['skipped'])} 个"
+            ),
+            **result
         }
     except Exception as e:
         return {"success": False, "message": f"初始化失败: {str(e)}"}
