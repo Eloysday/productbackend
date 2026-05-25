@@ -203,6 +203,42 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
+### 2026-05-25 — manager_web 库存上架弹窗全字段 + 商品详情分类可编辑
+
+**背景 / 触发**：用户要求库存上架弹窗从只有分类+条数扩展到支持所有商品字段，并让商品详情弹窗的 L1/L2 分类可编辑。
+
+**改了什么**：
+- **`lumos_fastumi_manager_web/src/components/CategoryTreePicker/index.vue`**（已存在，本轮使用）：L1/L2 树形选择器，v-model 绑定选中 L2 ID 数组
+- **`lumos_fastumi_manager_web/src/composables/useProductUpload.ts`**（已存在，本轮修复）：ESLint/Prettier 格式问题修复（auto-fix）
+- **`lumos_fastumi_manager_web/src/api/product.ts`**：`L1Item.parentId` 从 `null`（字面量类型）改为 `null | number | undefined`，修复与 API 响应推断不匹配的 TS 编译错误
+- **`lumos_fastumi_manager_web/src/views/product/index.vue`**（改动最多）：
+  - 移除不再需要的 API 导入（`uploadProductImage`/`prepareVideoUpload`/`confirmVideoUpload`）
+  - 删除死变量：`editDetailPreviewImage`、`imageInputRef`、`imageReloadKey`、`normalizeVideoUrl`、`getTagIds` 函数
+  - 删除不可达的"修改商品弹窗"（`editVisible` / `editForm` / `openEdit` / `submitEdit` 整块）—— 该弹窗无任何入口按钮，已被 "商品详情" 弹窗替代
+  - **editDetail 弹窗**：
+    - 图片上传引用修正（`triggerImageUpload` → `triggerEditImageUpload`，`imageInputRef` → `editImageInputRef`，`handleImageFileChange` → `handleEditImageFileChange`）
+    - 视频上传引用修正（`sampleVideoUrl` 等旧名 → `editVideoPreviewUrl` / `editUploadingVideo` / `triggerEditVideoUpload` / `editVideoInputRef` / `handleEditVideoFileChange`）
+    - L1/L2 由只读文本改为 `<CategorySelectTree>` 紧凑下拉选择器
+  - **新增 ShelfForm 接口 + `shelfForm` reactive**（含：`selectedCategoryIds / count / operationType / desc / marketingTags / operateSteps`）
+  - 重写 `openShelfDialog`：重置全部 `shelfForm` 字段 + 自动推断 `operationType`；预填视频 `source_object_key`（可覆盖上传新视频）
+  - 新增 `addShelfOperateStep` / `removeShelfOperateStep`
+  - 重写 `confirmShelf`：从 L2 ID 反查 L1 ID + 名称；营销标签 ID 合入；携带 desc/image/video/operateSteps 调用 `createProduct`
+  - 新增 `watch(shelfVisible, ...)` 关闭时重置视频状态
+  - **发布到商城弹窗**：从 2 字段扩展为 5 节：任务摘要、商城分类（CategorySelectTree）、基本设置（数量/类型/描述/图片）、营销推荐、采集信息（步骤+视频）
+  - 新增 CSS：`.shelf-section-title` / `.shelf-row` / `.shelf-field` / `.required-mark` / `.shelf-image-row` / `.image-preview-box--sm` 等
+- **新增 `lumos_fastumi_manager_web/src/components/CategorySelectTree/index.vue`**：紧凑型分类多选组件（`el-popover` 包裹树形标签；触发器展示选中 L2 标签，可逐个删除；底部"确定"收起；同一组件复用于发布弹窗和详情弹窗）
+
+**为什么这么做**：
+- `openEdit`/`editForm` 弹窗的入口按钮在上一轮被移除，该弹窗已成死代码，保留会产生 TS 错误（`categoryIds: ""` 类型不匹配接口）并增加维护负担，直接删除更干净
+- 图片/视频上传逻辑已在上一轮提取到 `useProductUpload` composable，本轮修正了模板中遗留的旧引用（上一轮只改了 script，未改 template）
+- CategoryTreePicker（全量展开）已被 CategorySelectTree（紧凑下拉）替代，后者减少弹窗垂直占用；原 CategoryTreePicker 组件保留（可复用于其他场景）
+
+**遗留 / 风险**：
+- 上架弹窗中 `shelfForm.desc` 默认为空字符串；用户不填时 `createProduct` 会传空 desc，需确认后端是否接受（目前 `CreateProductParams.desc` 是必填字段，可能导致后端拒绝）
+- `source_object_key` 字段新增到了 `createProduct` 调用，但 `CreateProductParams` 接口里已有该字段，类型兼容
+- 上架弹窗预填视频来自 standby 行的 `source_object_key`；若主平台任务没有此字段则无预填（正常降级为空）
+- 商品详情弹窗的分类回填依赖 `resolveL2Ids(row.l2)`——如果 filterOptions 还未加载，回填会为空；`loadFilters` 在 `onMounted` 时调用，竞态风险低
+
 ### 2026-05-25 — DataMarketFrontend 商城展示多项 bug 修复
 
 **背景 / 触发**：全面排查数据超市前端展示问题，发现 7 类 bug/UX 问题，用户要求一次全部修复。
