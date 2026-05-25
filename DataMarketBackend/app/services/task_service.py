@@ -253,20 +253,12 @@ class TaskService:
             task.source_object_key = data.source_object_key
         
         if data.tag_ids is not None:
-            # 保护系统标签 20(最新上架) 和 22(最多播放)，防止被前端手动覆盖
-            SYSTEM_TAG_IDS = {20, 22}
-            existing_system_tags = [t for t in task.tags if t.id in SYSTEM_TAG_IDS]
-
             # 一次性按 IN 取出所有需要的 Tag，替代 N 次 SELECT
             new_tags = (
                 db.query(Tag).filter(Tag.id.in_(data.tag_ids)).all()
                 if data.tag_ids else []
             )
             task.tags = list(new_tags)
-
-            for sys_tag in existing_system_tags:
-                if sys_tag not in task.tags:
-                    task.tags.append(sys_tag)
 
         if data.category_ids is not None and len(data.category_ids) > 0:
             # 一次性取出所有指定 category，并补全 L2 对应的 L1（同样合并为 IN 查询）
