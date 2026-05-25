@@ -1,5 +1,22 @@
 import type { ApiResponse } from '../useApi'
 
+export interface CategoryL2 {
+  id: number
+  name: string
+}
+
+export interface CategoryL1 {
+  id: number
+  name: string
+  children: CategoryL2[]
+}
+
+export interface FilterOptions {
+  l1l2: CategoryL1[]
+  tags: string[]
+  marketing_tags: string[]
+}
+
 export interface OperateStep {
   title: string
   desc: string
@@ -32,6 +49,20 @@ export function useTasks() {
       return []
     },
     default: (): Task[] => [],
+  })
+}
+
+export function useTaskFilters() {
+  const apiBaseUrl = useApiBase()
+  return useFetch('/api/tasks/filter', {
+    baseURL: apiBaseUrl,
+    server: false,
+    lazy: true,
+    transform: (res: ApiResponse<FilterOptions>): FilterOptions => {
+      if (res?.code === 0 && res.data) return res.data
+      return { l1l2: [], tags: [], marketing_tags: [] }
+    },
+    default: (): FilterOptions => ({ l1l2: [], tags: [], marketing_tags: [] }),
   })
 }
 

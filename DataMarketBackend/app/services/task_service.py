@@ -106,10 +106,11 @@ class TaskService:
         if filters.get("name"):
             query = query.filter(DataMarketTask.name.contains(filters["name"]))
 
-        # 分类过滤：同时选 L1 和 L2 时只按 L2 筛
+        # 分类过滤：有 L2 时按 L2 筛（支持逗号分隔多选），否则按 L1 筛
         if filters.get("l2_name"):
+            l2_names = [n.strip() for n in filters["l2_name"].split(",") if n.strip()]
             sub = db.query(DataMarketTask.id).join(DataMarketTask.categories).filter(
-                Category.name == filters["l2_name"]
+                Category.name.in_(l2_names)
             )
             query = query.filter(DataMarketTask.id.in_(sub))
         elif filters.get("l1_name"):
@@ -200,7 +201,7 @@ class TaskService:
     
     def getAdminFilterOptions(self, db: Session):
         categories = db.query(Category).filter(Category.parent_id == None).all()
-        
+
         l1l2 = []
         for cat in categories:
             children = db.query(Category).filter(Category.parent_id == cat.id).all()
@@ -209,16 +210,21 @@ class TaskService:
                 "name": cat.name,
                 "children": [{"id": c.id, "name": c.name} for c in children]
             })
-        
+
         tags_list = db.query(Tag).all()
-        
+
         tags = {
             "acquisition_unit": ["单臂", "双臂", "头箍相机", "背包"],
             "gripper_type": ["平动夹爪", "非平动夹爪"],
             "all": [{"id": t.id, "name": t.name} for t in tags_list]
         }
-        
-        return {"l1l2": l1l2, "tags": tags}
+
+        # 营销标签：按固定顺序返回 DB 中实际存在的营销 tag 名，前端无需硬编码
+        _MARKETING_ORDER = ['热销推荐', '最新上架', '为您推荐', '最多播放']
+        existing = {t.name for t in tags_list}
+        marketing_tags = [name for name in _MARKETING_ORDER if name in existing]
+
+        return {"l1l2": l1l2, "tags": tags, "marketing_tags": marketing_tags}
     
     def updateAdminTaskInfo(self, db: Session, id: int, data: TaskUpdate):
         task = db.query(DataMarketTask).filter(DataMarketTask.id == id).first()
@@ -247,8 +253,8 @@ class TaskService:
             task.source_object_key = data.source_object_key
         
         if data.tag_ids is not None:
-            # 保护系统标签 17(最新上架) 和 19(最多播放)，防止被前端手动覆盖
-            SYSTEM_TAG_IDS = {17, 19}
+            # 保护系统标签 20(最新上架) 和 22(最多播放)，防止被前端手动覆盖
+            SYSTEM_TAG_IDS = {20, 22}
             existing_system_tags = [t for t in task.tags if t.id in SYSTEM_TAG_IDS]
 
             # 一次性按 IN 取出所有需要的 Tag，替代 N 次 SELECT
@@ -291,8 +297,8 @@ class TaskService:
         stringified_steps = json.dumps(payload.operate_steps) if payload.operate_steps else "[]"
         
         if payload.status == 1:
-            if 17 not in payload.tag_ids:
-                payload.tag_ids.append(17)
+            if 20 not in payload.tag_ids:  # 20 = 最新上架
+                payload.tag_ids.append(20)
         
         new_task = DataMarketTask(
             sku=payload.sku,
@@ -418,18 +424,18 @@ class TaskService:
 
     def syncSystemTags(self, db: Session):
         """同步系统标签：
-        标签 17（最新上架）= 7天内上架的任务
-        标签 19（最多播放）= 播放量 Top 10
+        标签 20（最新上架）= 7天内上架的任务
+        标签 22（最多播放）= 播放量 Top 10
         """
-        tag_17 = db.query(Tag).filter(Tag.id == 17).first()
-        tag_19 = db.query(Tag).filter(Tag.id == 19).first()
+        tag_20 = db.query(Tag).filter(Tag.id == 20).first()
+        tag_22 = db.query(Tag).filter(Tag.id == 22).first()
 
-        if not tag_17 and not tag_19:
-            return {"message": "标签 17/19 不存在，请先执行 marketing-tags-init"}
+        if not tag_20 and not tag_22:
+            return {"message": "标签 20/22 不存在，请先执行 marketing-tags-init"}
 
         result = {}
 
-        if tag_17:
+        if tag_20:
             # 7天内上架且 status=1 的任务
             seven_days_ago = datetime.now() - timedelta(days=7)
             recent_tasks = db.query(DataMarketTask).filter(
@@ -437,25 +443,25 @@ class TaskService:
                 DataMarketTask.published_at >= seven_days_ago
             ).all()
 
-            # 替换标签 17 的任务关联
-            tag_17.tasks.clear()
+            # 替换标签 20 的任务关联
+            tag_20.tasks.clear()
             for task in recent_tasks:
-                tag_17.tasks.append(task)
-            result["tag_17_count"] = len(recent_tasks)
+                tag_20.tasks.append(task)
+            result["tag_20_count"] = len(recent_tasks)
 
-        if tag_19:
-            # 播放量 Top 20（仅包含已上传视频的任务）
+        if tag_22:
+            # 播放量 Top 10（仅包含已上传视频的任务）
             top_tasks = db.query(DataMarketTask).filter(
                 DataMarketTask.status == 1,
                 DataMarketTask.source_object_key.isnot(None),
                 DataMarketTask.source_object_key != ''
             ).order_by(DataMarketTask.view_count.desc()).limit(10).all()
 
-            # 替换标签 19 的任务关联
-            tag_19.tasks.clear()
+            # 替换标签 22 的任务关联
+            tag_22.tasks.clear()
             for task in top_tasks:
-                tag_19.tasks.append(task)
-            result["tag_19_count"] = len(top_tasks)
+                tag_22.tasks.append(task)
+            result["tag_22_count"] = len(top_tasks)
 
         db.commit()
         return result

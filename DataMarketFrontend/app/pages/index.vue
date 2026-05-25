@@ -41,7 +41,7 @@
 
               <div class="task-tags-container">
                 <div
-                  v-for="(tag, index) in task.tags?.slice(0, 3)"
+                  v-for="(tag, index) in filterDisplayTags(task.tags).slice(0, 3)"
                   :key="index"
                   class="tag-item-wrapper"
                 >
@@ -49,11 +49,11 @@
                   <div v-if="tag.length > 5" class="tag-tooltip">{{ tag }}</div>
                 </div>
 
-                <div v-if="task.tags?.length > 3" class="tag-item-wrapper">
+                <div v-if="filterDisplayTags(task.tags).length > 3" class="tag-item-wrapper">
                   <span class="tag-label">...</span>
                   <div class="tag-tooltip extra-tags-tooltip">
                     <span
-                      v-for="(extraTag, idx) in task.tags.slice(3)"
+                      v-for="(extraTag, idx) in filterDisplayTags(task.tags).slice(3)"
                       :key="idx"
                       class="extra-tag-item"
                     >
@@ -80,7 +80,8 @@
               </div>
             </div>
           </div>
-          <div v-if="filteredTasks.length === 0" class="empty-state card">
+          <div v-if="tasksLoading" class="empty-state card">加载中...</div>
+          <div v-else-if="filteredTasks.length === 0" class="empty-state card">
             <template v-if="searchQuery"> 未找到相关任务，建议尝试其他关键词 </template>
             <template v-else> 该分类下暂无数据。 </template>
           </div>
@@ -464,7 +465,6 @@
     layout: 'data-market',
   })
   const config = useRuntimeConfig()
-  console.log('config.public.appEnv:', config.public.appEnv)
 
   // 任务卡片详情
   const isDetailModalOpen = ref(false)
@@ -475,14 +475,18 @@
   const selectedL2 = ref<string | null>(null)
   const selectedSort = ref('topConsole5')
 
-  // 业务枚举：行业、SORT_TAG_NAMES、营销标签 — 抽到 useMarketEnums
-  const { INDUSTRY_OPTIONS, isValidIndustry, SORT_TAG_NAMES } = useMarketEnums()
+  const { INDUSTRY_OPTIONS, isValidIndustry } = useMarketEnums()
+  // 排序 tab key → 营销 tag 名（顺序与后端 marketing_tags 固定对应：热销推荐/最新上架/为您推荐/最多播放）
+  const SORT_CONSOLE_KEYS = ['topConsole6', 'topConsole7', 'topConsole8', 'topConsole9'] as const
+  const sortTagNames = computed(() => {
+    const names = filterOptions.value?.marketing_tags ?? []
+    return Object.fromEntries(SORT_CONSOLE_KEYS.map((key, i) => [key, names[i] ?? '']))
+  })
   const hcaptchaSiteKey = config.public.hcaptchaSiteKey as string
 
   const openDetailModal = (task: any) => {
     currentDetailTask.value = task
     isDetailModalOpen.value = true
-    console.log('detail....')
   }
 
   const closeDetailModal = () => {
@@ -514,42 +518,16 @@
     物流仓储: 95,
   }
 
-  // 动态计算生成左侧分类树 (取所有任务的 l1l2Ids 并集)
+  // 分类树：结构来自 /api/tasks/filter，不依赖 allTasks 加载状态（allTasks 用 lazy，会导致初始空集合）
   const categories = computed(() => {
-    const catMap: any = {}
-
-    allTasks.value.forEach((task: { l1l2Ids: string[] }) => {
-      if (!task.l1l2Ids) return
-      task.l1l2Ids.forEach((l1l2: string) => {
-        const parts: any = l1l2.split('/') // 按 "/" 分割 L1 和 L2
-        if (parts.length >= 2) {
-          const l1 = parts[0].trim()
-          const l2 = parts[1].trim()
-          if (!catMap[l1]) {
-            catMap[l1] = new Set()
-          }
-          catMap[l1].add(l2)
-        }
-      })
-    })
-
-    // 转换成左侧树形数组结构
-    return Object.keys(catMap)
+    return (filterOptions.value?.l1l2 ?? [])
       .map((l1) => {
-        return {
-          id: l1,
-          name: l1,
-          weight: categoryWeightMap[l1] || 0, // 注入权重
-          children: Array.from(catMap[l1]).map((l2) => ({
-            id: `${l1}/${l2}`,
-            name: l2,
-          })),
-        }
+        const children = l1.children.map((l2) => ({ id: `${l1.name}/${l2.name}`, name: l2.name }))
+        return { id: l1.name, name: l1.name, weight: categoryWeightMap[l1.name] || 0, children }
       })
+      .filter((l1) => l1.children.length > 0)
       .sort((a, b) => {
-        if (b.weight !== a.weight) {
-          return b.weight - a.weight
-        }
+        if (b.weight !== a.weight) return b.weight - a.weight
         return a.name.localeCompare(b.name)
       })
   })
@@ -577,8 +555,14 @@
     return tag.length > 5 ? tag.substring(0, 4) + '...' : tag
   }
 
+  // 过滤掉营销标签，商品卡片只展示描述性标签
+  const marketingTagSet = computed(() => new Set(filterOptions.value?.marketing_tags ?? []))
+  const filterDisplayTags = (tags: string[]) =>
+    (tags ?? []).filter((t) => !marketingTagSet.value.has(t))
+
   const { resolveImageUrl } = useImageUrl()
-  const { data: allTasks } = await useTasks()
+  const { data: allTasks, pending: tasksLoading } = await useTasks()
+  const { data: filterOptions } = await useTaskFilters()
   const { createInquiry } = useInquiriesApi()
 
   // 计价规则：抽到 usePricing composable，与 TaskDetailModal 共用同一份矩阵
@@ -829,13 +813,6 @@
     return (serviceFee + deliveryFee.value + depositFee.value).toFixed(2)
   })
 
-  // 如果当前选了百度云，但数据量超了2TB，自动清空选项
-  watch(estimatedDataVolume, (newVal) => {
-    if (newVal > 2 && formData.value.transfer_method === '百度云') {
-      formData.value.transfer_method = ''
-    }
-  })
-
   // 报价表单咨询校验逻辑
   const validateCompany = () => {
     formErrors.value.company = formData.value.company.trim() === ''
@@ -1051,12 +1028,9 @@
     // ==========================================
     // 只要不是"综合排序"，就严格过滤出包含对应 Tag 的商品
     if (selectedSort.value !== 'topConsole5') {
-      const tagName = SORT_TAG_NAMES[selectedSort.value]
+      const tagName = sortTagNames.value[selectedSort.value]
       if (tagName) {
-        const taggedResult = result.filter((t: any) => t.tags?.includes(tagName))
-        if (taggedResult.length > 10) {
-          result = taggedResult
-        }
+        result = result.filter((t: any) => t.tags?.includes(tagName))
       }
     }
 
@@ -1327,13 +1301,12 @@
     border-color: rgba(0, 0, 0, 0.85) transparent transparent transparent;
   }
 
-  /* 鼠标悬浮时，动画延迟 1s 后执行 */
   .tag-item-wrapper:hover .tag-tooltip {
     visibility: visible;
     opacity: 1;
     transition:
-      visibility 0s 0.5s,
-      opacity 0.2s 1s;
+      visibility 0s 0.3s,
+      opacity 0.2s 0.3s;
   }
 
   /* 超过3个标签的折叠气泡排版 */

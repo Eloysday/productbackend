@@ -203,6 +203,75 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
+### 2026-05-25 — DataMarketFrontend 商城展示多项 bug 修复
+
+**背景 / 触发**：全面排查数据超市前端展示问题，发现 7 类 bug/UX 问题，用户要求一次全部修复。
+
+**改了什么**：
+- **`DataMarketFrontend/app/composables/api/tasks.ts`**：`useTaskFilters` 的 transform fallback 和 default 都加上 `marketing_tags: []`，修复 API 响应前排序 tab 不工作的问题
+- **`DataMarketFrontend/app/pages/index.vue`**
+  - 新增 `marketingTagSet` (computed) 和 `filterDisplayTags` 函数，商品卡片标签列表调用此函数过滤掉营销标签（热销推荐/最新上架/为您推荐/最多播放）
+  - 商品列表加 `tasksLoading` 状态，数据加载中时显示"加载中..."而不是"暂无数据"
+  - 营销标签筛选去掉 `length > 10` 静默跳过逻辑，始终严格过滤
+  - 删除死代码：`watch(estimatedDataVolume)` 百度云超量清空逻辑（UI 已无百度云选项）
+  - 删除 2 处 console.log（appEnv 和 detail）
+  - 标签 tooltip 出现延迟从 1s 改为 0.3s
+- **`DataMarketFrontend/app/components/data-market/FilterSearchConsole.vue`**：删除 `console.log(t)` 调试日志
+
+**遗留 / 风险**：
+- `getGripperType` / `getHandType` 在 TaskDetailModal 中对无对应标签的任务会 fallback 到"非平动"/"双臂"，属低概率边界情况，暂不改动
+- DB 中 61/93 已上架任务没有 L2 分类赋值，点击任意 L1 tab 时这些任务不会出现在筛选结果里——这是数据问题，需要在 manager_web 中给这些任务补充 L2 分类，代码逻辑本身正确
+
+### 2026-05-25 — 修复 L1 分类导航因 allTasks 懒加载导致初始显示为空
+
+**背景 / 触发**：用户发现数据超市 L1 分类导航"显示不全"。排查发现 61/93 任务无 L2 分类赋值，且 `categories` computed 依赖 `allTasks.value`（lazy 加载），导致初始 `activePaths` 为空、所有 L1 被 filter 掉，直到 `allTasks` 加载完成才出现。
+
+**改了什么**：
+- **`DataMarketFrontend/app/pages/index.vue`** `categories` computed：移除 `activePaths` 依赖，改为直接从 `filterOptions.value?.l1l2` 映射所有 L1/L2——`filterOptions` 加载完成即立刻显示完整分类树，不再等 `allTasks`
+
+**为什么这么做**：
+- 分类导航的作用是提供筛选入口，结构来自 filter API（独立于任务数据），不需要知道哪些 L2 "有货"才显示；有无商品由商品网格的空状态处理
+- 原先 `activePaths` 过滤导致 `filterOptions` 先加载、`allTasks` 还是空时 categories = `[]` 的竞态问题
+
+**遗留 / 风险**：
+- DB 中 61 个任务无 L2 分类，点击 L1/L2 tab 时这些任务不在结果里（数据问题，不是代码问题）
+- 已移除的 `activePaths` 逻辑原本还会对某些 "无商品 L2" 进行过滤；现在没有商品的 L2 pill 也会显示，点击后商品网格会显示"暂无数据"，属可接受行为
+
+### 2026-05-25 — manager_web 商品管理多项 bug 修复与库存 tab 独立搜索
+
+**背景 / 触发**：用户反馈 tab 计数显示 0、商城分类与筛选标签不对齐、多 L2 筛选只发一条、待上架 tab 额外传了无意义参数、库存 tab 搜索条件应与商城系统隔离。
+
+**改了什么**：
+- **`DataMarketBackend/app/services/task_service.py`**
+  - `getAdminFilterOptions`：新增 `marketing_tags` 字段，按 `_MARKETING_ORDER` 顺序返回已存在于数据库的营销标签名
+  - `_applyAdminNonStatusFilters`：`l2_name` 支持逗号分隔多值，改用 `Category.name.in_(l2_names)` subquery
+- **`DataMarketFrontend/app/composables/api/tasks.ts`**：新增 `useTaskFilters()` composable，补充类型定义（`CategoryL2/L1/FilterOptions`）
+- **`DataMarketFrontend/app/composables/useMarketEnums.ts`**：移除 `SORT_TAG_NAMES/MARKETING_TAG_NAMES` 等硬编码，仅保留 `INDUSTRY_OPTIONS` / `isValidIndustry`
+- **`DataMarketFrontend/app/pages/index.vue`**
+  - 商城分类树改用 API `filterOptions.l1l2` 做结构 + `activePaths` 做可见性过滤（取代三个硬编码 L1）
+  - `sortTagNames` 改为 computed，从 `filterOptions.marketing_tags` 动态映射 `topConsole6..9`
+- **`lumos_fastumi_manager_web/src/api/product.ts`**：`ProductFilterRes` 加 `marketing_tags: string[]`
+- **`lumos_fastumi_manager_web/src/constants/dataMarket.ts`**：删除 `MARKETING_TAG_NAMES/isMarketingTag`（已由 API 接管）
+- **`lumos_fastumi_manager_web/src/views/product/index.vue`**（改动最多）
+  - 修复 tab 计数：Vite proxy 指向 `http://localhost:8006`；`status_count` absent 时 fallback count 请求
+  - 用 `categoryTreeData`（来自 API）替换 75 项硬编码 `shelfCategoryData`，模板 `group.items` → `group.children`
+  - 营销标签列表改为 `ref`，在 `loadFilters()` 里从 API `marketing_tags` 填充
+  - `isMarketingTag` 改为本地 `Set` 实现，不再从常量文件 import
+  - 多 L2 筛选：`selectedTaskScenes.value[0]` → `.join(",")` 传参
+  - 库存（原"待上架"）tab：移除 `scene_name/current_offline_pass_rate_min/current_evaluate_pass_rate_min` 参数；通过数 < 100 列红色高亮
+  - 文案：tab "待上架"→"库存"；列头"任务标签"→"采集信息"；弹框"设定上架信息"→"发布到商城"
+  - 新增 `standbySearchForm`（kw / out_task_id / arm_count / device_types）及 `handleStandbySearch/resetStandbySearch`
+  - 模板：`v-if="activeTab==='standby'"` 显示独立 `el-form`，`v-else` 显示原标签式筛选面板
+
+**为什么这么做**：
+- 库存 tab 数据来自 FastUMI 主平台 `/api/v1/task/`，和商城 tasks 完全不同系统，搜索参数必须隔离
+- 营销标签由后端 `syncSystemTags` daemon 维护，前端硬编码是双重维护负担，统一从 filter API 获取
+- 多 L2 需要后端 `name.in_()` 才能正确过滤，前端单传第一项是 bug
+
+**遗留 / 风险**：
+- `vite.config.ts` proxy target 已改为 `http://localhost:8006`（本地开发），QA 环境注释已保留，部署时注意恢复或用环境变量控制
+- `standbySearchForm.device_types` 传给 `/api/v1/task/?device_type=` 参数名是否正确需联调确认
+
 ### 2026-05-24 — 新增 DEPLOYMENT.md、文档分工与维护规则
 
 **背景 / 触发**:Phase 1/2 落地后部署相关信息散在对话里,需要落到独立文档,后续改部署有处可查、有规则保证不漂移。
