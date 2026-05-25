@@ -2,6 +2,16 @@
 
 给后续 Claude 会话的项目工作指南。第一次进来请先读一遍。
 
+## 📚 配套文档（按用途分工）
+
+| 文档 | 用途 | 何时更新 |
+|------|------|----------|
+| `CLAUDE.md`（本文件） | 项目指南 + 每轮会话操作日志 | 每轮做了改动都要追加日志 |
+| `OPTIMIZATION_PLAN.md` | 设计/优化思路 + 进度速览表 | 调整优先级、勾掉已落地项、加新发现的问题 |
+| `DEPLOYMENT.md` | 部署流程 + env 变量参考 + 变更记录 | **改动 env / docker-compose / nginx / 构建脚本时必须同步更新** |
+
+新增 env 变量的三处同步规则:`config.py` 或 `nuxt.config.ts` → `.env.example` → `DEPLOYMENT.md` 第五节"环境变量参考"表。
+
 ## ⚠️ 强制：每次会话结束前都要写操作日志
 
 每一轮 Claude 会话**只要对仓库做了改动**，结束前必须在文末 `## 操作日志` 章节追加一条记录。规则：
@@ -193,7 +203,219 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
-### 2026-05-22 — 修复首页排序 tab 点击无效（i18n key 与字面量比对错位）
+### 2026-05-25 — manager_web 库存上架弹窗全字段 + 商品详情分类可编辑
+
+**背景 / 触发**：用户要求库存上架弹窗从只有分类+条数扩展到支持所有商品字段，并让商品详情弹窗的 L1/L2 分类可编辑。
+
+**改了什么**：
+- **`lumos_fastumi_manager_web/src/components/CategoryTreePicker/index.vue`**（已存在，本轮使用）：L1/L2 树形选择器，v-model 绑定选中 L2 ID 数组
+- **`lumos_fastumi_manager_web/src/composables/useProductUpload.ts`**（已存在，本轮修复）：ESLint/Prettier 格式问题修复（auto-fix）
+- **`lumos_fastumi_manager_web/src/api/product.ts`**：`L1Item.parentId` 从 `null`（字面量类型）改为 `null | number | undefined`，修复与 API 响应推断不匹配的 TS 编译错误
+- **`lumos_fastumi_manager_web/src/views/product/index.vue`**（改动最多）：
+  - 移除不再需要的 API 导入（`uploadProductImage`/`prepareVideoUpload`/`confirmVideoUpload`）
+  - 删除死变量：`editDetailPreviewImage`、`imageInputRef`、`imageReloadKey`、`normalizeVideoUrl`、`getTagIds` 函数
+  - 删除不可达的"修改商品弹窗"（`editVisible` / `editForm` / `openEdit` / `submitEdit` 整块）—— 该弹窗无任何入口按钮，已被 "商品详情" 弹窗替代
+  - **editDetail 弹窗**：
+    - 图片上传引用修正（`triggerImageUpload` → `triggerEditImageUpload`，`imageInputRef` → `editImageInputRef`，`handleImageFileChange` → `handleEditImageFileChange`）
+    - 视频上传引用修正（`sampleVideoUrl` 等旧名 → `editVideoPreviewUrl` / `editUploadingVideo` / `triggerEditVideoUpload` / `editVideoInputRef` / `handleEditVideoFileChange`）
+    - L1/L2 由只读文本改为 `<CategorySelectTree>` 紧凑下拉选择器
+  - **新增 ShelfForm 接口 + `shelfForm` reactive**（含：`selectedCategoryIds / count / operationType / desc / marketingTags / operateSteps`）
+  - 重写 `openShelfDialog`：重置全部 `shelfForm` 字段 + 自动推断 `operationType`；预填视频 `source_object_key`（可覆盖上传新视频）
+  - 新增 `addShelfOperateStep` / `removeShelfOperateStep`
+  - 重写 `confirmShelf`：从 L2 ID 反查 L1 ID + 名称；营销标签 ID 合入；携带 desc/image/video/operateSteps 调用 `createProduct`
+  - 新增 `watch(shelfVisible, ...)` 关闭时重置视频状态
+  - **发布到商城弹窗**：从 2 字段扩展为 5 节：任务摘要、商城分类（CategorySelectTree）、基本设置（数量/类型/描述/图片）、营销推荐、采集信息（步骤+视频）
+  - 新增 CSS：`.shelf-section-title` / `.shelf-row` / `.shelf-field` / `.required-mark` / `.shelf-image-row` / `.image-preview-box--sm` 等
+- **新增 `lumos_fastumi_manager_web/src/components/CategorySelectTree/index.vue`**：紧凑型分类多选组件（`el-popover` 包裹树形标签；触发器展示选中 L2 标签，可逐个删除；底部"确定"收起；同一组件复用于发布弹窗和详情弹窗）
+
+**为什么这么做**：
+- `openEdit`/`editForm` 弹窗的入口按钮在上一轮被移除，该弹窗已成死代码，保留会产生 TS 错误（`categoryIds: ""` 类型不匹配接口）并增加维护负担，直接删除更干净
+- 图片/视频上传逻辑已在上一轮提取到 `useProductUpload` composable，本轮修正了模板中遗留的旧引用（上一轮只改了 script，未改 template）
+- CategoryTreePicker（全量展开）已被 CategorySelectTree（紧凑下拉）替代，后者减少弹窗垂直占用；原 CategoryTreePicker 组件保留（可复用于其他场景）
+
+**遗留 / 风险**：
+- 上架弹窗中 `shelfForm.desc` 默认为空字符串；用户不填时 `createProduct` 会传空 desc，需确认后端是否接受（目前 `CreateProductParams.desc` 是必填字段，可能导致后端拒绝）
+- `source_object_key` 字段新增到了 `createProduct` 调用，但 `CreateProductParams` 接口里已有该字段，类型兼容
+- 上架弹窗预填视频来自 standby 行的 `source_object_key`；若主平台任务没有此字段则无预填（正常降级为空）
+- 商品详情弹窗的分类回填依赖 `resolveL2Ids(row.l2)`——如果 filterOptions 还未加载，回填会为空；`loadFilters` 在 `onMounted` 时调用，竞态风险低
+
+### 2026-05-25 — DataMarketFrontend 商城展示多项 bug 修复
+
+**背景 / 触发**：全面排查数据超市前端展示问题，发现 7 类 bug/UX 问题，用户要求一次全部修复。
+
+**改了什么**：
+- **`DataMarketFrontend/app/composables/api/tasks.ts`**：`useTaskFilters` 的 transform fallback 和 default 都加上 `marketing_tags: []`，修复 API 响应前排序 tab 不工作的问题
+- **`DataMarketFrontend/app/pages/index.vue`**
+  - 新增 `marketingTagSet` (computed) 和 `filterDisplayTags` 函数，商品卡片标签列表调用此函数过滤掉营销标签（热销推荐/最新上架/为您推荐/最多播放）
+  - 商品列表加 `tasksLoading` 状态，数据加载中时显示"加载中..."而不是"暂无数据"
+  - 营销标签筛选去掉 `length > 10` 静默跳过逻辑，始终严格过滤
+  - 删除死代码：`watch(estimatedDataVolume)` 百度云超量清空逻辑（UI 已无百度云选项）
+  - 删除 2 处 console.log（appEnv 和 detail）
+  - 标签 tooltip 出现延迟从 1s 改为 0.3s
+- **`DataMarketFrontend/app/components/data-market/FilterSearchConsole.vue`**：删除 `console.log(t)` 调试日志
+
+**遗留 / 风险**：
+- `getGripperType` / `getHandType` 在 TaskDetailModal 中对无对应标签的任务会 fallback 到"非平动"/"双臂"，属低概率边界情况，暂不改动
+- DB 中 61/93 已上架任务没有 L2 分类赋值，点击任意 L1 tab 时这些任务不会出现在筛选结果里——这是数据问题，需要在 manager_web 中给这些任务补充 L2 分类，代码逻辑本身正确
+
+### 2026-05-25 — 修复 L1 分类导航因 allTasks 懒加载导致初始显示为空
+
+**背景 / 触发**：用户发现数据超市 L1 分类导航"显示不全"。排查发现 61/93 任务无 L2 分类赋值，且 `categories` computed 依赖 `allTasks.value`（lazy 加载），导致初始 `activePaths` 为空、所有 L1 被 filter 掉，直到 `allTasks` 加载完成才出现。
+
+**改了什么**：
+- **`DataMarketFrontend/app/pages/index.vue`** `categories` computed：移除 `activePaths` 依赖，改为直接从 `filterOptions.value?.l1l2` 映射所有 L1/L2——`filterOptions` 加载完成即立刻显示完整分类树，不再等 `allTasks`
+
+**为什么这么做**：
+- 分类导航的作用是提供筛选入口，结构来自 filter API（独立于任务数据），不需要知道哪些 L2 "有货"才显示；有无商品由商品网格的空状态处理
+- 原先 `activePaths` 过滤导致 `filterOptions` 先加载、`allTasks` 还是空时 categories = `[]` 的竞态问题
+
+**遗留 / 风险**：
+- DB 中 61 个任务无 L2 分类，点击 L1/L2 tab 时这些任务不在结果里（数据问题，不是代码问题）
+- 已移除的 `activePaths` 逻辑原本还会对某些 "无商品 L2" 进行过滤；现在没有商品的 L2 pill 也会显示，点击后商品网格会显示"暂无数据"，属可接受行为
+
+### 2026-05-25 — manager_web 商品管理多项 bug 修复与库存 tab 独立搜索
+
+**背景 / 触发**：用户反馈 tab 计数显示 0、商城分类与筛选标签不对齐、多 L2 筛选只发一条、待上架 tab 额外传了无意义参数、库存 tab 搜索条件应与商城系统隔离。
+
+**改了什么**：
+- **`DataMarketBackend/app/services/task_service.py`**
+  - `getAdminFilterOptions`：新增 `marketing_tags` 字段，按 `_MARKETING_ORDER` 顺序返回已存在于数据库的营销标签名
+  - `_applyAdminNonStatusFilters`：`l2_name` 支持逗号分隔多值，改用 `Category.name.in_(l2_names)` subquery
+- **`DataMarketFrontend/app/composables/api/tasks.ts`**：新增 `useTaskFilters()` composable，补充类型定义（`CategoryL2/L1/FilterOptions`）
+- **`DataMarketFrontend/app/composables/useMarketEnums.ts`**：移除 `SORT_TAG_NAMES/MARKETING_TAG_NAMES` 等硬编码，仅保留 `INDUSTRY_OPTIONS` / `isValidIndustry`
+- **`DataMarketFrontend/app/pages/index.vue`**
+  - 商城分类树改用 API `filterOptions.l1l2` 做结构 + `activePaths` 做可见性过滤（取代三个硬编码 L1）
+  - `sortTagNames` 改为 computed，从 `filterOptions.marketing_tags` 动态映射 `topConsole6..9`
+- **`lumos_fastumi_manager_web/src/api/product.ts`**：`ProductFilterRes` 加 `marketing_tags: string[]`
+- **`lumos_fastumi_manager_web/src/constants/dataMarket.ts`**：删除 `MARKETING_TAG_NAMES/isMarketingTag`（已由 API 接管）
+- **`lumos_fastumi_manager_web/src/views/product/index.vue`**（改动最多）
+  - 修复 tab 计数：Vite proxy 指向 `http://localhost:8006`；`status_count` absent 时 fallback count 请求
+  - 用 `categoryTreeData`（来自 API）替换 75 项硬编码 `shelfCategoryData`，模板 `group.items` → `group.children`
+  - 营销标签列表改为 `ref`，在 `loadFilters()` 里从 API `marketing_tags` 填充
+  - `isMarketingTag` 改为本地 `Set` 实现，不再从常量文件 import
+  - 多 L2 筛选：`selectedTaskScenes.value[0]` → `.join(",")` 传参
+  - 库存（原"待上架"）tab：移除 `scene_name/current_offline_pass_rate_min/current_evaluate_pass_rate_min` 参数；通过数 < 100 列红色高亮
+  - 文案：tab "待上架"→"库存"；列头"任务标签"→"采集信息"；弹框"设定上架信息"→"发布到商城"
+  - 新增 `standbySearchForm`（kw / out_task_id / arm_count / device_types）及 `handleStandbySearch/resetStandbySearch`
+  - 模板：`v-if="activeTab==='standby'"` 显示独立 `el-form`，`v-else` 显示原标签式筛选面板
+
+**为什么这么做**：
+- 库存 tab 数据来自 FastUMI 主平台 `/api/v1/task/`，和商城 tasks 完全不同系统，搜索参数必须隔离
+- 营销标签由后端 `syncSystemTags` daemon 维护，前端硬编码是双重维护负担，统一从 filter API 获取
+- 多 L2 需要后端 `name.in_()` 才能正确过滤，前端单传第一项是 bug
+
+**遗留 / 风险**：
+- `vite.config.ts` proxy target 已改为 `http://localhost:8006`（本地开发），QA 环境注释已保留，部署时注意恢复或用环境变量控制
+- `standbySearchForm.device_types` 传给 `/api/v1/task/?device_type=` 参数名是否正确需联调确认
+
+### 2026-05-24 — 新增 DEPLOYMENT.md、文档分工与维护规则
+
+**背景 / 触发**:Phase 1/2 落地后部署相关信息散在对话里,需要落到独立文档,后续改部署有处可查、有规则保证不漂移。
+
+**改了什么**:
+- 新增 `DEPLOYMENT.md`(顶部带维护规则;含环境总览/部署架构/首次部署/日常变更场景 7 类/env 参考/回滚/常见故障/常用命令/变更记录)
+- `OPTIMIZATION_PLAN.md` 头部加"进度速览"表,逐项标记 ✅ 已落地 / 🟡 用户决定不做 / 🔵 未做
+- `CLAUDE.md` 头部加"配套文档"导航小节,明确三个文档分工 + 新增 env 的三处同步规则
+
+**为什么这么做**:
+- 三份文档职责不同:CLAUDE.md 是"指南 + 时间轴",OPTIMIZATION_PLAN 是"为什么 + 进度",DEPLOYMENT 是"怎么操作"。不重叠也不缺漏
+- DEPLOYMENT.md 头部的"维护规则"强调:每次改 env/docker/nginx 都要同步,否则文档会变成历史化石
+- 进度速览把 hCaptcha 后端校验 / CORS 白名单两项明确标"用户决定不做"(2026-05-24 决策),将来再过的人不会困惑
+
+**遗留 / 风险**:无,纯文档整理
+
+### 2026-05-24 — 落地 Phase 2:`status_count` 聚合接口 / 浏览量 cooldown
+
+**背景 / 触发**:用户要求继续推 Phase 2,目标"全部能热更上线、不动数据表"。中途用户决定 hCaptcha 后端校验和 CORS 白名单两项**不做**(保留 frontend-only 验证 + `allow_origins=["*"]`),其余落地。
+
+**改了什么**:
+- **后端**
+  - `task_service.getAdminTaskList`:抽出 `_applyAdminNonStatusFilters`,主响应一并返回 `status_count:{online, offline}`(基于非 status 筛选 GROUP BY 计数);删 4 处标签筛选的重复样板
+  - `routers/admin_tasks.get_admin_task_list` 透传 `status_count`
+  - `Settings` 仅多了 `CDN_BASE_URL`(env: `CDN_BASE_URL`,可选)
+- **manager_web**
+  - `ProductListRes` 类型加 `status_count?`
+  - `views/product/index.vue` 大幅简化:
+    - 删 `kw` 死参数(后端 admin_tasks 不接受)
+    - 删客户端"超抓 3 倍"逻辑:`size` 改成精确 `pagination.pageSize`,`current` 用实际页码
+    - 删 `allDataCache` + `applyClientFilter` + `loadTabCounts`;改用单次主响应里 `status_count` 更新 tab 计数
+    - tab 切换走服务端 `status` 筛选,不再客户端 filter
+    - 新增 `refreshStandbyCount`(只剩 standby 一个外部 count 请求)
+    - `handleSearch/handleTabChange/handlePageChange/handleSizeChange/doConfirm/confirmShelf` 全部简化:不再判断缓存命中
+    - `confirmShelf` 上架前的"客户端预检重复"删掉,依赖后端 SKU 唯一性校验(catch 分支保留"已存在"提示)
+- **DataMarketFrontend**
+  - `TaskDetailModal.vue` 浏览量 +1 加 sessionStorage cooldown(同一 sku 30 分钟只 +1 一次)
+- **`.env.example`** 同步加 `CDN_BASE_URL`(可选)
+
+**校验**:`py_compile` 后端全过;两个前端 `vue-tsc --skipLibCheck` + `eslint --quiet` + `prettier --check` 全过
+
+**为什么这么做**:
+- `status_count` 在同一筛选条件下 GROUP BY status 一次拿到,优于前端发 2 个独立 count;后端没新增字段,只在响应里加 key
+- 浏览量 cooldown 用 sessionStorage 而不是 localStorage——关闭浏览器即重置,既能挡住单页内反复打开,也不会永久限制(短期容忍)
+- manager_web 客户端分页/超抓拆掉后,代码体积净减 ~150 行,行为更可预测
+- hCaptcha 后端校验中途讨论后用户决定不做,保持 frontend-only 验证;同时 CORS 也保留 `*`(用户明确接受现状)。回滚痕迹:`requirements.txt` 不再加 httpx、`InquiryCreate` 无 captcha_token、`inquiries router` 仍 sync、`main.py` CORS 写死 `["*"]`
+
+**遗留 / 风险**:
+- 部署 env 几乎不需要新增:`CDN_BASE_URL` 可选(不配则用代码里的默认值,与现状一致)
+- 后端不需要加新依赖,可直接 `docker compose up --build` 或重启容器
+- manager_web 列表初次加载用户能感知到"首次切 tab 也要等服务端"(原本客户端切是瞬时),但单页请求数从 4-5 个降到 1-2 个,整体净优
+- `syncSystemTags` 仍跑在 main.py daemon thread;`Tag` 表加 `system_key` (Phase 3 高风险) 仍未做
+- hCaptcha 后端校验缺失这一项重新进入"遗留"清单(OPTIMIZATION_PLAN.md §5.1 之前已标记)
+
+### 2026-05-24 — 落地 OPTIMIZATION_PLAN.md Phase 1 + 后端低风险项
+
+**背景 / 触发**：用户对 OPTIMIZATION_PLAN.md 给"全权,无需确认"授权,要求开干。这一轮覆盖 "每项目立刻动手的一件事" + Phase 1 前端清理 + 部分 Phase 2 后端无风险改造。
+
+**改了什么**：
+- **DataMarketBackend**
+  - `task_service.getDataMarketTasks` 加 `joinedload(categories→parent, tags)`,把 `demand_count >= 100` 下沉到 SQL where(解决 N+1)
+  - `app/routers/tasks.py:get_tasks` 同步删掉 Python 层 `[t for t in tasks if t["demand_count"] >= 100]`
+  - `task_service.updateAdminTaskInfo / createAdminTask` 把对每个 tag_id/cat_id 单独 SELECT 改成一次 `Tag.id.in_(ids)` / `Category.id.in_(ids)`;L2 自动补 L1 用一次额外 IN
+  - `inquiry_service.getList` 把双写 7 个 filter 条件合成 `conditions = []`,列表查询和 count 共用
+  - 新增 `Settings.CDN_BASE_URL`(env: `CDN_BASE_URL`),task_service / inquiry schema 两份 CDN 常量合并
+- **DataMarketFrontend**
+  - 新增 `composables/usePricing.ts`,首页和 `TaskDetailModal.vue` 共用同一份完整价格矩阵;详情卡之前只有 general+no 一档(隐患)
+  - 新增 `composables/useMarketEnums.ts`:`INDUSTRY_OPTIONS` / `isValidIndustry` / `SORT_TAG_NAMES` / `isMarketingTag`
+  - `pages/index.vue`:行业枚举 3 处去重→`v-for INDUSTRY_OPTIONS` + `isValidIndustry`;SORT_TAG_NAMES 不再内嵌
+  - hCaptcha sitekey 入 `nuxt.config.runtimeConfig.public.hcaptchaSiteKey`(env `NUXT_PUBLIC_HCAPTCHA_SITE_KEY`),`.env.example` 同步
+- **lumos_fastumi_manager_web**
+  - 新增 `src/constants/dataMarket.ts`:`TAG_NAME_TO_ID`(19 项) / `mapTagNamesToIds` / `MARKETING_TAG_NAMES` / `isMarketingTag` / `VALID_OPERATION_TYPES` / `isValidOperationType`
+  - 新增 `src/utils/cdn.ts`:`CDN_DELIVERY_BASE` / `CDN_TOS_BASE`(env: `VITE_CDN_DELIVERY_URL` / `VITE_CDN_TOS_URL`) + `getImageUrl` / `getVideoUrl` / `toRelativePath`
+  - `views/product/index.vue` 全面替换:两份 `tagNameToIdMap` 删除→`mapTagNamesToIds`;4 处营销 tag 数组(script+template)→`isMarketingTag`;`validOperationTypes` →`isValidOperationType`;`getPreviewImageUrl` / `normalizeVideoUrl` 改为 `getImageUrl` / `getVideoUrl` 别名;模板 2 处 `delivery.lumosbot.tech` 硬编码→`getImageUrl()`;上传逻辑 relative path 提取→`toRelativePath`
+- 校验:`python -m py_compile` 后端全过;`vue-tsc --skipLibCheck` 两个前端项目都 0 业务错误(只剩 vue-router/volar 那个无关 peer 警告)
+
+**为什么这么做**:
+- 按 OPTIMIZATION_PLAN §8"每项目最该立刻动手的一件事"和 Phase 1 排序,挑改动小、TS/语法可校验、不破坏现有调用方的项目先做
+- 价格矩阵两份不一致(首页有 custom,详情弹窗只 general+no)属定时炸弹,优先处理
+- 后端 IN 改造和 inquiry getList 合并 filter 不动接口形态,纯重构,可立即上线
+- 标签 ID 字典暂仍前端写死(`TAG_NAME_TO_ID`),没改后端 Tag 表加 `system_key` 列,因为那是 Phase 3 高风险动作,需要先备份 sqlite 再做
+
+**遗留 / 风险**:
+- `Tag` 表加 `type / group_key / system_key` 列(Phase 3)未做;前端 `TAG_NAME_TO_ID` 集中化只解决了"重复"问题,没解决"前后端 id 双份维护"
+- 后端 `task_service` 仍写死 magic id 17/19(`syncSystemTags` / `updateAdminTaskInfo` 的 SYSTEM_TAG_IDS);Phase 3 完成后才能彻底去掉
+- 后端 `/api/admin/tasks` 还没有返回 `status_count`,manager_web 的 `loadTabCounts` 3 个并发 count 仍在(Phase 2 后端协议改造未做)
+- 商城 `/api/tasks` 仍无分页;`syncSystemTags` 仍跑在 daemon thread 里(扩 worker 会重复执行)
+- manager_web 的 `shelfCategoryData`(75 项硬编码 L2)未替换为 `getProductFilters()` 返回值——templete 里使用 `group.name` / `group.items`,改造需要同时调整模板循环结构,留下一轮
+
+### 2026-05-22 — 输出三项目联合优化方案 `OPTIMIZATION_PLAN.md`
+
+**背景 / 触发**：用户要求通读 DataMarketBackend / DataMarketFrontend / `D:\project\lumos_fastumi_manager_web`（后台管理 product 视图调用本仓库 API），针对硬编码和接口重复请求出一版优化方案。
+
+**改了什么**：
+- 新增根目录 `OPTIMIZATION_PLAN.md`：分 8 节系统梳理硬编码、接口请求风暴、数据模型缺陷、前端工程化、安全可观测性、改造路线图（4 个 Phase）、不建议做的事、每项目最该立刻动手的一件事。
+- 未改动任何代码（纯方案文档）。
+
+**为什么这么做**：
+- 三个项目都有大量硬编码（manager_web 重复 19 项 tagId map、shelfCategoryData 与后端 filter 双份维护、CDN 域名散落 8+ 处；商城首页价格矩阵在 pages/index.vue 和 TaskDetailModal.vue 各一份；后端 magic id 17/19）。
+- 接口设计缺陷导致后台单次切 tab 触发 4-5 个请求（主列表 size=500 + 3 个并发 count + 详情库存查询）。
+- `Tag` 表把属性 / 任务 / 营销三类语义混存只靠 magic id 区分；`Category` 树形被字符串化往返。
+- 价格矩阵两份不一致（首页有 custom，详情弹窗只 general+no），属定时炸弹，列入"立刻动手"清单。
+
+**遗留 / 风险**：
+- 方案只到设计层，未落代码；Phase 3（Tag 表重构 + Alembic）是高风险动作，必须先备份 sqlite。
+- 后端"系统标签同步线程"在 main.py 跑 daemon thread，多 worker 部署会重复执行，扩容前需迁外置 scheduler。
+
+
 
 **背景 / 触发**：用户反馈点击"综合排序 / 热销推荐 / 最新上架 / 为您推荐 / 最多播放"任一 tab 都不再触发筛选/排序。
 

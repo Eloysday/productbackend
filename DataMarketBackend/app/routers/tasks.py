@@ -10,9 +10,9 @@ router = APIRouter(prefix="/tasks", tags=["tasks"], redirect_slashes=False)
 @router.get("")
 def get_tasks(db: Session = Depends(get_db)):
     try:
+        # demand_count >= 100 已在 service 层 SQL where 完成
         tasks = task_service.getDataMarketTasks(db)
-        filtered_tasks = [t for t in tasks if t["demand_count"] >= 100]
-        return successResponse(filtered_tasks)
+        return successResponse(tasks)
     except Exception as e:
         return errorResponse(f"获取数据商城商品列表失败: {str(e)}")
 

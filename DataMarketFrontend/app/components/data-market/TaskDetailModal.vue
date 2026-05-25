@@ -310,12 +310,45 @@
       }
     }
   )
+  // 浏览量 +1 的 cooldown：同一 sku 30 分钟内只 +1 一次，防止用户反复打开刷量
+  const VIEW_COOLDOWN_MS = 30 * 60 * 1000
+  const VIEW_COOLDOWN_KEY = 'fastumi-view-cooldown'
+
+  const readCooldownMap = (): Record<string, number> => {
+    if (typeof sessionStorage === 'undefined') return {}
+    try {
+      return JSON.parse(sessionStorage.getItem(VIEW_COOLDOWN_KEY) || '{}')
+    } catch {
+      return {}
+    }
+  }
+
+  const writeCooldownMap = (map: Record<string, number>) => {
+    if (typeof sessionStorage === 'undefined') return
+    try {
+      sessionStorage.setItem(VIEW_COOLDOWN_KEY, JSON.stringify(map))
+    } catch {
+      /* 容忍配额错误 */
+    }
+  }
+
+  const shouldIncrementView = (taskId: string): boolean => {
+    const map = readCooldownMap()
+    const last = map[taskId] || 0
+    if (Date.now() - last < VIEW_COOLDOWN_MS) return false
+    map[taskId] = Date.now()
+    writeCooldownMap(map)
+    return true
+  }
+
   const fetchAndIncrementViews = async (taskId: string) => {
     try {
       const data = await fetchViews(taskId)
       const tempTask = { id: taskId, viewCount: data?.data || 0 }
       realViewCount.value = getDisplayViews(tempTask)
-      setTimeout(() => incrementViews(taskId), 500)
+      if (shouldIncrementView(taskId)) {
+        setTimeout(() => incrementViews(taskId), 500)
+      }
     } catch (e) {
       console.error('浏览量更新失败:', e)
     }
@@ -398,31 +431,11 @@
     return `${m}:${s.toString().padStart(2, '0')}`
   })
 
+  // 100 条报价：用 usePricing 与首页共用同一份完整矩阵；详情卡按 general/no 计算
+  const { calculatePriceFor100 } = usePricing()
   const priceFor100 = computed(() => {
     if (!props.task) return '0.00'
-    const safeOpType = props.task.operation_type || 'two_hand'
-    const safeDuration = props.task.duration || 30
-
-    const BASE_PRICE_MATRIX: Record<string, Record<string, any>> = {
-      general: {
-        no: { '0-10': 0.66, '10-30': 0.78, '30-50': 0.99 },
-        yes: { '0-10': 0.88, '10-30': 1.0, '30-50': 1.28 },
-      },
-    }
-
-    const base = BASE_PRICE_MATRIX['general']!['no']
-    let unitPrice = 0
-    if (safeDuration <= 10) unitPrice = base['0-10']
-    else if (safeDuration <= 30) unitPrice = base['10-30']
-    else if (safeDuration <= 50) unitPrice = base['30-50']
-    else {
-      const d = base['30-50'] - base['10-30']
-      const extraSteps = Math.ceil((safeDuration - 50) / 20)
-      unitPrice = base['30-50'] + extraSteps * d
-    }
-
-    const coefficient = safeOpType === 'one_hand' || safeOpType.includes('单') ? 1 : 1.8
-    return (unitPrice * 100 * coefficient).toFixed(2)
+    return calculatePriceFor100(props.task.operation_type || 'two_hand', props.task.duration || 30)
   })
 
   // let isSeeking = false

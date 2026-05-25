@@ -1,5 +1,5 @@
-# 使用 docker.1ms.run 的 Python 3.10 镜像作为基础镜像
-FROM docker.1ms.run/library/python:3.10
+# Python 3.10 基础镜像。docker.1ms.run 已失效，换 daocloud 国内镜像（与 dev/qa compose 前端镜像同源）
+FROM m.daocloud.io/docker.io/library/python:3.10
 
 WORKDIR /code
 COPY requirements.txt .
