@@ -527,11 +527,9 @@ class TaskService:
             result["tag_20_count"] = len(recent_tasks)
 
         if tag_22:
-            # 播放量 Top 10（有视频且播放量 > 0）
+            # 播放量 Top 10（所有上架商品，view_count > 0）
             top_tasks = db.query(DataMarketTask).filter(
                 DataMarketTask.status == 1,
-                DataMarketTask.source_object_key.isnot(None),
-                DataMarketTask.source_object_key != '',
                 DataMarketTask.view_count > 0
             ).order_by(DataMarketTask.view_count.desc()).limit(10).all()
 

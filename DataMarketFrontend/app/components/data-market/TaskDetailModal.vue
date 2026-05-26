@@ -344,7 +344,7 @@
   const fetchAndIncrementViews = async (taskId: string) => {
     try {
       const data = await fetchViews(taskId)
-      const tempTask = { id: taskId, viewCount: data?.data || 0 }
+      const tempTask = { sku: taskId, viewCount: data?.data || 0 }
       realViewCount.value = getDisplayViews(tempTask)
       if (shouldIncrementView(taskId)) {
         setTimeout(() => incrementViews(taskId), 500)
