@@ -13,7 +13,7 @@
         <div class="video-section group">
           <video
             ref="videoRef"
-            :src="getVideoUrl(task?.id, task?.source_object_key)"
+            :src="getVideoUrl(task?.id, task?.videoKey)"
             :poster="resolveImageUrl(task?.image ?? '')"
             :controls="isPlaying || isSeeking"
             muted
@@ -122,11 +122,11 @@
                 </div>
                 <div class="spec-item">
                   <span class="spec-label">夹爪类型</span
-                  ><span class="spec-val">{{ getGripperType(task.tags) }}</span>
+                  ><span class="spec-val">{{ getGripperType(task.tags?.gripperType ?? []) }}</span>
                 </div>
                 <div class="spec-item">
                   <span class="spec-label">单双臂型</span
-                  ><span class="spec-val">{{ getHandType(task.tags) }}</span>
+                  ><span class="spec-val">{{ getHandType(task.tags?.acquisitionUnit ?? []) }}</span>
                 </div>
                 <div class="spec-item">
                   <span class="spec-label">采样频率</span
@@ -355,8 +355,8 @@
   }
 
   const formattedDescSteps = computed(() => {
-    // 优先读取新的 operate_steps 字段，没有则兜底读 desc
-    const stepsData = props.task?.operate_steps || props.task?.desc
+    // 优先读取 operateSteps，没有则兜底读 desc
+    const stepsData = props.task?.operateSteps || props.task?.desc
     if (!stepsData) return []
 
     // 如果存入数据库的已经是完美的 JSON 数组，直接返回
@@ -414,13 +414,13 @@
     return tosBaseUrl + id + '.mp4'
   }
 
-  const getHandType = (tags: string[]) => {
-    if (tags.includes('单臂')) return '单臂'
-    else return '双臂'
+  const getHandType = (tags: { id: number; name: string }[]) => {
+    if (tags.some((t) => t.name === '单臂')) return '单臂'
+    return '双臂'
   }
-  const getGripperType = (tags: string[]) => {
-    if (tags.includes('平动夹爪')) return '平动'
-    else return '非平动'
+  const getGripperType = (tags: { id: number; name: string }[]) => {
+    if (tags.some((t) => t.name === '平动夹爪')) return '平动'
+    return '非平动'
   }
 
   const formattedDuration = computed(() => {
@@ -435,7 +435,7 @@
   const { calculatePriceFor100 } = usePricing()
   const priceFor100 = computed(() => {
     if (!props.task) return '0.00'
-    return calculatePriceFor100(props.task.operation_type || 'two_hand', props.task.duration || 30)
+    return calculatePriceFor100(props.task.operationType || 'two_hand', props.task.duration || 30)
   })
 
   // let isSeeking = false

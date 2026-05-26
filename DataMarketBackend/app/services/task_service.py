@@ -13,12 +13,6 @@ def _full_image_url(path: str) -> str:
     return path
 
 
-def _parse_desc(task: DataMarketTask) -> list:
-    if task.desc and task.desc != '暂无详细描述':
-        return task.desc.split('→')
-    return []
-
-
 def _parse_operate_steps(task: DataMarketTask) -> list:
     if task.operate_steps:
         try:
@@ -26,6 +20,46 @@ def _parse_operate_steps(task: DataMarketTask) -> list:
         except Exception:
             pass
     return []
+
+
+_ACQUISITION_UNIT_NAMES = frozenset(["单臂", "双臂", "头箍相机", "背包"])
+_GRIPPER_TYPE_NAMES = frozenset(["平动夹爪", "非平动夹爪"])
+_MARKETING_NAMES = frozenset(["热销推荐", "最新上架", "为您推荐", "最多播放"])
+
+
+def _classify_tags(tags) -> dict:
+    """把 Tag ORM 对象列表按语义分组，返回 {acquisitionUnit, gripperType, marketing, scene}。"""
+    groups: dict = {"acquisitionUnit": [], "gripperType": [], "marketing": [], "scene": []}
+    for t in tags:
+        if t.name in _ACQUISITION_UNIT_NAMES:
+            groups["acquisitionUnit"].append({"id": t.id, "name": t.name})
+        elif t.name in _GRIPPER_TYPE_NAMES:
+            groups["gripperType"].append({"id": t.id, "name": t.name})
+        elif t.name in _MARKETING_NAMES:
+            groups["marketing"].append({"id": t.id, "name": t.name})
+        else:
+            groups["scene"].append({"id": t.id, "name": t.name})
+    return groups
+
+
+def _format_categories(categories) -> list:
+    """把 Category ORM 对象列表格式化为 [{l1Id, l1Name, l2Id, l2Name}]，只保留有 L1+L2 配对的项。"""
+    l1_map = {c.id: c for c in categories if not c.parent_id}
+    result = []
+    seen: set = set()
+    for c in categories:
+        if c.parent_id:
+            l1 = l1_map.get(c.parent_id)
+            key = (c.parent_id, c.id)
+            if key not in seen and l1:
+                result.append({
+                    "l1Id": l1.id,
+                    "l1Name": l1.name,
+                    "l2Id": c.id,
+                    "l2Name": c.name,
+                })
+                seen.add(key)
+    return result
 
 
 class TaskService:
@@ -46,24 +80,21 @@ class TaskService:
     def formatDataMarketTasks(self, tasks):
         result = []
         for task in tasks:
-            l1l2_set = {
-                f"{cat.parent.name}/{cat.name}"
-                for cat in task.categories if cat.parent
-            }
             result.append({
                 "uid": task.uid,
                 "id": task.sku,
                 "name": task.name,
-                "desc": _parse_desc(task),
+                "desc": task.desc or "",
                 "duration": task.duration,
-                "operation_type": task.operation_type,
-                "demand_count": task.demand_count,
+                "operationType": task.operation_type,
+                "demandCount": task.demand_count,
                 "image": task.image,
-                "tags": [t.name for t in task.tags],
-                "l1l2Ids": list(l1l2_set),
+                "tags": _classify_tags(task.tags),
+                "categories": _format_categories(task.categories),
                 "status": task.status,
-                "operate_steps": _parse_operate_steps(task),
-                "source_object_key": task.source_object_key,
+                "operateSteps": _parse_operate_steps(task),
+                "videoKey": task.source_object_key,
+                "publishedAt": task.published_at.isoformat() if task.published_at else None,
             })
         return result
     
@@ -170,15 +201,15 @@ class TaskService:
                 "name": task.name,
                 "duration": task.duration,
                 "demandCount": task.demand_count,
+                "operationType": task.operation_type,
                 "image": task.image,
-                "desc": _parse_desc(task),
+                "desc": task.desc or "",
                 "status": task.status,
                 "createdAt": task.created_at,
-                "l1": [c.name for c in task.categories if not c.parent_id],
-                "l2": [c.name for c in task.categories if c.parent_id],
-                "tags": [t.name for t in task.tags],
-                "operate_steps": _parse_operate_steps(task),
-                "source_object_key": task.source_object_key,
+                "categories": _format_categories(task.categories),
+                "tags": _classify_tags(task.tags),
+                "operateSteps": _parse_operate_steps(task),
+                "videoKey": task.source_object_key,
             })
 
         return {"total": total, "items": items, "status_count": status_count}
@@ -187,14 +218,15 @@ class TaskService:
         task = db.query(DataMarketTask).filter(DataMarketTask.id == id).first()
         if task:
             task.status = status
-            tag_17 = db.query(Tag).filter(Tag.id == 17).first()
+            # ID 20 = 最新上架（与 TAG_NAME_TO_ID / syncSystemTags / createAdminTask 保持一致）
+            tag_latest = db.query(Tag).filter(Tag.id == 20).first()
             if status == 1:
                 task.published_at = datetime.now()
-                if tag_17 and tag_17 not in task.tags:
-                    task.tags.append(tag_17)
+                if tag_latest and tag_latest not in task.tags:
+                    task.tags.append(tag_latest)
             else:
-                if tag_17 and tag_17 in task.tags:
-                    task.tags.remove(tag_17)
+                if tag_latest and tag_latest in task.tags:
+                    task.tags.remove(tag_latest)
             db.commit()
             db.refresh(task)
         return task
@@ -405,7 +437,7 @@ class TaskService:
         return self.getAdminFilterOptions(db)
 
     def initMarketingTags(self, db: Session):
-        """强制将 4 个营销标签对齐到与前端 TAG_NAME_TO_ID 一致的固定 ID。
+        """强制将全部 22 个标签对齐到与前端 TAG_NAME_TO_ID 一致的固定 ID。
         全程用原生 SQL 绕过 ORM UNIQUE 约束检查顺序问题：
         1. 先删掉"名字相同但 ID 不对"的冲突行
         2. INSERT OR REPLACE 写入目标 (id, name)，覆盖"ID 相同但名字不对"的行

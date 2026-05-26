@@ -203,6 +203,52 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
+### 2026-05-26 — API 响应结构重设计：tags 分组、categories 对象化、字段命名统一
+
+**背景 / 触发**：用户发现商品列表响应中存在 `l1`/`l2` 扁平字符串数组 + `tags` 混杂数字 ID 等不合理设计，要求重设计为更合理结构，并保证数据商城前端和管理端前端同步更新。
+
+**改了什么**：
+- **`DataMarketBackend/app/services/task_service.py`**
+  - 删除 `_parse_desc`（不再将 desc 分割为数组）
+  - 新增模块级常量 `_ACQUISITION_UNIT_NAMES` / `_GRIPPER_TYPE_NAMES` / `_MARKETING_NAMES` frozenset
+  - 新增 `_classify_tags(tags)` → 返回 `{acquisitionUnit, gripperType, marketing, scene}` 按语义分组
+  - 新增 `_format_categories(categories)` → 返回 `[{l1Id, l1Name, l2Id, l2Name}]` 配对结构
+  - `formatDataMarketTasks`：字段全面改名（`operation_type→operationType`、`demand_count→demandCount`、`operate_steps→operateSteps`、`source_object_key→videoKey`）；`tags` 由扁平字符串数组改为分组对象；`l1l2Ids` 改为 `categories` 数组；`desc` 返回原始字符串（不再 split）
+  - `getAdminTaskList` items：同上改名；`l1`/`l2` 字符串数组改为 `categories`；`tags` 改为分组对象
+- **`DataMarketFrontend/app/composables/api/tasks.ts`**
+  - 新增 `TaskCategory`、`TaskTagItem`、`TaskTags` 接口
+  - `Task` 接口：所有字段按新结构更新（camelCase + 分组 tags + categories 数组）
+- **`DataMarketFrontend/app/pages/index.vue`**
+  - `filterDisplayTags`：从过滤扁平字符串改为合并 `acquisitionUnit+gripperType+scene` 的 name 数组
+  - L1/L2 过滤：`t.l1l2Ids` → `t.categories?.some(c => ...)` 匹配
+  - 营销排序 tab 过滤：`t.tags?.includes(tagName)` → `t.tags?.marketing?.some(t => t.name === tagName)`
+  - 搜索 matchTag：改为遍历所有分组 tags 的 name
+  - 排序：`b.demand_count` → `b.demandCount`；`task.demand_count` → `task.demandCount`
+  - addToCart：`task.demand_count` → `task.demandCount`；`item.operation_type` → `item.operationType`（全局替换）
+- **`DataMarketFrontend/app/components/data-market/TaskDetailModal.vue`**
+  - `task?.source_object_key` → `task?.videoKey`
+  - `task?.operate_steps` → `task?.operateSteps`；`task.operation_type` → `task.operationType`
+  - `getHandType(task.tags)` → `getHandType(task.tags?.acquisitionUnit ?? [])`
+  - `getGripperType(task.tags)` → `getGripperType(task.tags?.gripperType ?? [])`
+  - 两函数签名从 `string[]` 改为 `{id,name}[]`，用 `.some(t => t.name === ...)` 判断
+- **`lumos_fastumi_manager_web/src/api/product.ts`**
+  - 新增 `CategoryItem`、`TagItem`、`TaskTags` 接口
+  - `ProductItem` 更新：`l1/l2/tags` 改为 `categories/tags(grouped)`；`operate_steps` → `operateSteps`；`source_object_key` → `videoKey`
+- **`lumos_fastumi_manager_web/src/views/product/index.vue`**
+  - 删除 `ACQUISITION_UNIT_SET`、`GRIPPER_TYPE_SET`、`isMarketingTag`、`resolveL2Ids`
+  - 列格式化：行业场景/任务场景从 `row.l1/l2` 改为 `row.categories`；数采单元/夹爪类型从全量 tags 过滤改为 `row.tags.acquisitionUnit/gripperType`
+  - 营销标签列 slot：从 `row.tags.filter(isMarketingTag)` 改为 `row.tags?.marketing`
+  - `openEditDetail`：`detailRow.operate_steps` → `.operateSteps`；`detailRow.l2` → `.categories` 取 `l2Id`；tags 从扁平数组拆分改为直接用分组；`source_object_key` → `videoKey`
+  - `saveEditDetail`：非营销 tagIds 由名称转 ID 改为直接用数值 ID（无需 mapTagNamesToIds）；`editDetailRow.value?.source_object_key` → `?.videoKey`
+  - 详情模板：`detailRow?.operate_steps` → `.operateSteps`；desc 不再是数组兼容处理
+
+**为什么这么做**：旧结构中 `l1`/`l2` 扁平字符串数组无法携带 ID（需要前端反查），`tags` 扁平混杂三种语义、靠名称字符串区分，且字段命名不一致（snake_case 混 camelCase）。新结构 ID+名称一起返回，按语义分组，全部 camelCase，前端无需维护魔法集合。
+
+**遗留 / 风险**：
+- `getAdminFilterOptions` 的 `tags.all` 字段仍返回扁平 `[{id,name}]` 数组（用于全量标签搜索/筛选），未随本次改动变化
+- `DataMarketFrontend` 中 `docs/API-DOCS.md` 仍有旧字段名（文档，不影响运行）
+- 后端不需要重启 docker（uvicorn reload 会自动加载 task_service.py 变更）
+
 ### 2026-05-25 — manager_web 库存上架弹窗全字段 + 商品详情分类可编辑
 
 **背景 / 触发**：用户要求库存上架弹窗从只有分类+条数扩展到支持所有商品字段，并让商品详情弹窗的 L1/L2 分类可编辑。
