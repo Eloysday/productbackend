@@ -67,15 +67,16 @@
                 <div class="card-footer-container">
                   <span class="task-duration">时长: {{ task.duration }} s</span>
                   <span class="task-quantity">库存数量: {{ formatStock(task.demandCount) }}</span>
-                  <span class="task-id">ID: {{ task.id }}</span>
+                  <span class="task-views">▶ {{ task.viewCount ?? 0 }} 次播放</span>
+                  <span class="task-id">SKU: {{ shortSku(task.sku) }}</span>
                 </div>
 
                 <button
                   class="btn-add"
-                  :class="{ added: isTaskInCart(task.id) }"
+                  :class="{ added: isTaskInCart(task.sku) }"
                   @click.stop="addToCart(task)"
                 >
-                  {{ isTaskInCart(task.id) ? '已添加' : '+ 加入需求清单' }}
+                  {{ isTaskInCart(task.sku) ? '已添加' : '+ 加入需求清单' }}
                 </button>
               </div>
             </div>
@@ -103,7 +104,7 @@
       <div class="cart-body">
         <div v-if="cart.length === 0" class="empty-cart">清单为空，快去添加需求吧~</div>
 
-        <div v-for="item in cart" :key="item.id" class="cart-item">
+        <div v-for="item in cart" :key="item.sku" class="cart-item">
           <div class="item-checkbox-wrapper">
             <input v-model="item.selected" type="checkbox" class="custom-checkbox" />
           </div>
@@ -121,12 +122,12 @@
           <div class="item-info-wrapper">
             <div class="item-title-row">
               <h4 class="item-title">{{ item.name }}</h4>
-              <button class="btn-delete" @click="removeFromCart(item.id)">
+              <button class="btn-delete" @click="removeFromCart(item.sku)">
                 <img src="/images/data-market/general/trash_can.svg" alt="delete_icon" />
               </button>
             </div>
 
-            <div class="item-id">ID:{{ item.id }}</div>
+            <div class="item-id">SKU:{{ shortSku(item.sku) }}</div>
 
             <div class="item-controls-row">
               <div class="item-qty">
@@ -396,7 +397,7 @@
             </div>
 
             <div class="summary-list-scroll">
-              <div v-for="item in selectedCartItems" :key="item.id" class="sum-item-new">
+              <div v-for="item in selectedCartItems" :key="item.sku" class="sum-item-new">
                 <div class="sum-item-name">{{ item.name }}</div>
                 <div class="sum-item-bot">
                   <span class="sum-item-qty">数量: {{ item.demand_count }}</span>
@@ -555,6 +556,9 @@
     return tag.length > 5 ? tag.substring(0, 4) + '...' : tag
   }
 
+  // 剥离 SKU 的日期前缀（前8位），与管理端 generateShortCode 逻辑一致
+  const shortSku = (sku: string) => (sku && sku.length > 8 ? sku.slice(8) : sku)
+
   // 商品卡片展示非营销标签（采集单元 + 夹爪类型 + 场景）
   const filterDisplayTags = (tags: any) => {
     if (!tags) return []
@@ -610,10 +614,10 @@
     { deep: true }
   )
 
-  const isTaskInCart = (id: string) => !!cart.value.find((item) => item.id === id)
+  const isTaskInCart = (sku: string) => !!cart.value.find((item) => item.sku === sku)
 
   const addToCart = (task: any) => {
-    if (!isTaskInCart(task.id)) {
+    if (!isTaskInCart(task.sku)) {
       cart.value.push({
         ...task,
         original_stock: task.demandCount, // 保护真实存量不被覆盖
@@ -684,7 +688,7 @@
     }
 
     if (taskList.length > 0) {
-      task = taskList.find((t: any) => t.id === item.id)
+      task = taskList.find((t: any) => t.sku === item.sku)
     }
 
     const stock = task ? task.demandCount : item.original_stock || 10000
@@ -732,12 +736,12 @@
     item.demand_count = val
   }
 
-  const removeFromCart = (id: string) => {
-    cart.value = cart.value.filter((item) => item.id !== id)
+  const removeFromCart = (sku: string) => {
+    cart.value = cart.value.filter((item) => item.sku !== sku)
   }
   const toggleCart = (task: any) => {
-    if (isTaskInCart(task.id)) {
-      removeFromCart(task.id)
+    if (isTaskInCart(task.sku)) {
+      removeFromCart(task.sku)
     } else {
       addToCart(task)
     }
@@ -1024,7 +1028,7 @@
       const query = searchQuery.value.toLowerCase().trim()
       result = result.filter((t: any) => {
         const matchName = t.name?.toLowerCase().includes(query)
-        const matchId = t.id?.toLowerCase().includes(query)
+        const matchId = t.sku?.toLowerCase().includes(query)
         const allTagNames = [
           ...(t.tags?.acquisitionUnit ?? []),
           ...(t.tags?.gripperType ?? []),
@@ -1415,7 +1419,8 @@
     gap: 0.3rem;
   }
   .task-id,
-  .task-duration {
+  .task-duration,
+  .task-views {
     font-size: 0.75rem;
     color: #94a3b8;
     font-family: monospace;
