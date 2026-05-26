@@ -67,7 +67,7 @@
                 <div class="card-footer-container">
                   <span class="task-duration">时长: {{ task.duration }} s</span>
                   <span class="task-quantity">库存数量: {{ formatStock(task.demandCount) }}</span>
-                  <span class="task-views">▶ {{ task.viewCount ?? 0 }} 次播放</span>
+                  <span class="task-views">▶ {{ getDisplayViews(task) }} 次播放</span>
                   <span class="task-id">SKU: {{ shortSku(task.sku) }}</span>
                 </div>
 
@@ -1043,8 +1043,8 @@
     // ==========================================
     // 3. 营销标签过滤 (Filter)
     // ==========================================
-    // 综合排序和最多播放不按 tag 过滤（最多播放直接用 viewCount 排序，无需依赖后端打标）
-    if (selectedSort.value !== 'topConsole5' && selectedSort.value !== 'topConsole9') {
+    // 综合排序不过滤；其余 tab 严格按对应营销 tag 过滤（与管理端逻辑一致）
+    if (selectedSort.value !== 'topConsole5') {
       const tagName = sortTagNames.value[selectedSort.value]
       if (tagName) {
         result = result.filter((t: any) =>
@@ -1074,8 +1074,8 @@
         break
 
       case 'topConsole9': // 最多播放
-        // 按浏览量从高到低排序
-        result.sort((a: any, b: any) => getDisplayViews(b) - getDisplayViews(a))
+        // 按真实播放量排序，不用展示值（展示值含随机虚拟基数，会破坏排名）
+        result.sort((a: any, b: any) => (b.viewCount || 0) - (a.viewCount || 0))
         break
 
       case 'topConsole8': // 为您推荐
