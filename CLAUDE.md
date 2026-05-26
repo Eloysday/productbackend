@@ -203,6 +203,33 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
+### 2026-05-26 — 营销标签自动计算：最新上架/最多播放改为系统赋值 + 弹框样式优化
+
+**背景 / 触发**：用户要求"最新上架"和"最多播放"由服务端自己计算自动赋值，不在编辑弹框中手动勾选，只需展示；同时优化整体弹框表单排版样式。
+
+**改了什么**：
+- **`DataMarketBackend/app/services/task_service.py`**
+  - `updateAdminTaskInfo`：在替换 `task.tags` 时增加保护逻辑——保留已有的自动计算标签（id 20 最新上架 / id 22 最多播放），防止前端提交 tagIds 时将其覆盖丢失
+- **`lumos_fastumi_manager_web/src/views/product/index.vue`**（多处修改）
+  - 新增 `AUTO_MARKETING_NAMES = new Set(['最新上架', '最多播放'])` 常量
+  - `editableMarketingTags` computed：过滤掉自动标签，只保留「热销推荐」「为您推荐」可手动勾选
+  - 新增 `editDetailAutoMarketingTags` computed：从 editDetailRow 的 marketing tags 中提取自动标签，用于只读展示
+  - `openEditDetail`：回填 `marketingTags` 时过滤掉自动标签名（防止自动标签出现在手动勾选项里）
+  - **只读商品详情弹框**：修复 `detailRow?.l1?.join("、")` 和 `detailRow?.l2?.join("、")` 使用旧字段名的 bug，改为从 `categories` 数组聚合 l1Name/l2Name
+  - **商品详情编辑弹框**营销推荐区域：改为两栏 grid 布局——左栏手动推荐复选框（仅热销推荐/为您推荐），右栏显示系统自动计算标签（最新上架/最多播放）为只读 badge + tooltip 说明
+  - **发布到商城弹框**营销推荐区域：同样改为两栏布局，右栏展示自动标签占位（上架后生效）
+  - 发布弹框图片上传：移除 `element-loading-text="上传中..."` 文字（上一轮遗漏）
+  - 发布弹框视频上传：移除 `<span>视频上传中，请稍候...</span>` 文字（上一轮遗漏）
+  - CSS：`.shelf-section-title` 统一改为与 `.pd-section-title` 相同的蓝色左边框风格；`.shelf-section` 加背景色和 padding；新增 `.marketing-grid` / `.marketing-group` / `.marketing-group-label` / `.marketing-help-icon` / `.marketing-auto-tags` / `.marketing-auto-info` / `.marketing-auto-desc` 样式
+
+**为什么这么做**：
+- `syncSystemTags` 后台线程已实现最新上架/最多播放的自动计算与写入 DB，但 `updateAdminTaskInfo` 直接替换 `task.tags = list(new_tags)` 会把自动标签一起清掉——用 `setdefault` 保留已有自动标签解决该冲突
+- 自动标签从可选 checkbox 移除，是为了防止管理员"手动固定"一个本不符合条件的标签（如明明播放量不在 Top10 却被勾上"最多播放"），保持数据语义一致
+
+**遗留 / 风险**：
+- 只读商品详情弹框中 `detailRow?.sample_videos` 已正确引用，但 `view_count`（浏览量）字段未在该弹框中展示，可以后续添加
+- `syncSystemTags` 仍跑在 main.py daemon thread，多 worker 部署会重复执行；Tag 表 `system_key` 字段重构（Phase 3）仍未做
+
 ### 2026-05-26 — API 响应结构重设计：tags 分组、categories 对象化、字段命名统一
 
 **背景 / 触发**：用户发现商品列表响应中存在 `l1`/`l2` 扁平字符串数组 + `tags` 混杂数字 ID 等不合理设计，要求重设计为更合理结构，并保证数据商城前端和管理端前端同步更新。

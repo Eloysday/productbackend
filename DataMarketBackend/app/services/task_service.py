@@ -290,7 +290,13 @@ class TaskService:
                 db.query(Tag).filter(Tag.id.in_(data.tag_ids)).all()
                 if data.tag_ids else []
             )
-            task.tags = list(new_tags)
+            # 保留自动计算标签（20 最新上架 / 22 最多播放），前端无权覆盖
+            _AUTO_TAG_IDS = frozenset({20, 22})
+            existing_auto = [t for t in task.tags if t.id in _AUTO_TAG_IDS]
+            merged = {t.id: t for t in new_tags}
+            for t in existing_auto:
+                merged.setdefault(t.id, t)
+            task.tags = list(merged.values())
 
         if data.category_ids is not None and len(data.category_ids) > 0:
             # 一次性取出所有指定 category，并补全 L2 对应的 L1（同样合并为 IN 查询）
