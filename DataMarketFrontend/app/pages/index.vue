@@ -1043,8 +1043,8 @@
     // ==========================================
     // 3. 营销标签过滤 (Filter)
     // ==========================================
-    // 只要不是"综合排序"，就严格过滤出包含对应 Tag 的商品
-    if (selectedSort.value !== 'topConsole5') {
+    // 综合排序和最多播放不按 tag 过滤（最多播放直接用 viewCount 排序，无需依赖后端打标）
+    if (selectedSort.value !== 'topConsole5' && selectedSort.value !== 'topConsole9') {
       const tagName = sortTagNames.value[selectedSort.value]
       if (tagName) {
         result = result.filter((t: any) =>
