@@ -66,7 +66,7 @@
               <div class="card-footer">
                 <div class="card-footer-container">
                   <span class="task-duration">时长: {{ task.duration }} s</span>
-                  <span class="task-quantity">库存数量: {{ formatStock(task.demand_count) }}</span>
+                  <span class="task-quantity">库存数量: {{ formatStock(task.demandCount) }}</span>
                   <span class="task-id">ID: {{ task.id }}</span>
                 </div>
 
@@ -146,7 +146,7 @@
                 <span class="price-label">预估：</span>
                 <span class="price-value">
                   <span class="currency">¥</span>
-                  {{ calculatePrice(item.operation_type, item.duration, item.demand_count) }}
+                  {{ calculatePrice(item.operationType, item.duration, item.demand_count) }}
                 </span>
               </div>
             </div>
@@ -405,7 +405,7 @@
                     <strong
                       >¥
                       {{
-                        calculatePrice(item.operation_type, item.duration, item.demand_count)
+                        calculatePrice(item.operationType, item.duration, item.demand_count)
                       }}</strong
                     ></span
                   >
@@ -555,10 +555,15 @@
     return tag.length > 5 ? tag.substring(0, 4) + '...' : tag
   }
 
-  // 过滤掉营销标签，商品卡片只展示描述性标签
-  const marketingTagSet = computed(() => new Set(filterOptions.value?.marketing_tags ?? []))
-  const filterDisplayTags = (tags: string[]) =>
-    (tags ?? []).filter((t) => !marketingTagSet.value.has(t))
+  // 商品卡片展示非营销标签（采集单元 + 夹爪类型 + 场景）
+  const filterDisplayTags = (tags: any) => {
+    if (!tags) return []
+    return [
+      ...(tags.acquisitionUnit ?? []),
+      ...(tags.gripperType ?? []),
+      ...(tags.scene ?? []),
+    ].map((t: any) => t.name)
+  }
 
   const { resolveImageUrl } = useImageUrl()
   const { data: allTasks, pending: tasksLoading } = await useTasks()
@@ -611,8 +616,8 @@
     if (!isTaskInCart(task.id)) {
       cart.value.push({
         ...task,
-        original_stock: task.demand_count, // 保护真实存量不被覆盖
-        demand_count: 100, // 默认100先 - 看需求再改
+        original_stock: task.demandCount, // 保护真实存量不被覆盖
+        demand_count: 100, // 购物车内部数量字段（默认100）
         selected: true, // 加入购物车时默认勾选
         showError: false, // 初始化动画状态
       })
@@ -634,7 +639,7 @@
   // 计算：已勾选的总预估费用
   const cartTotalPrice = computed(() => {
     const total = selectedCartItems.value.reduce((sum, item) => {
-      return sum + parseFloat(calculatePrice(item.operation_type, item.duration, item.demand_count))
+      return sum + parseFloat(calculatePrice(item.operationType, item.duration, item.demand_count))
     }, 0)
     return total.toFixed(2)
   })
@@ -682,7 +687,7 @@
       task = taskList.find((t: any) => t.id === item.id)
     }
 
-    const stock = task ? task.demand_count : item.original_stock || 10000
+    const stock = task ? task.demandCount : item.original_stock || 10000
     const max = formatStock(stock)
     return max < 100 ? 100 : max // 保证下限不能低于 100
   }
@@ -886,7 +891,7 @@
     const processedCartItems = selectedCartItems.value.map((item) => {
       return {
         ...item,
-        itemPrice: calculatePrice(item.operation_type, item.duration, item.demand_count),
+        itemPrice: calculatePrice(item.operationType, item.duration, item.demand_count),
       }
     })
 
@@ -1004,10 +1009,12 @@
     // 1. 分类过滤 (交集)
     if (selectedL1.value) {
       if (selectedL2.value) {
-        result = result.filter((t: any) => t.l1l2Ids?.includes(selectedL2.value))
+        result = result.filter((t: any) =>
+          t.categories?.some((c: any) => `${c.l1Name}/${c.l2Name}` === selectedL2.value)
+        )
       } else {
         result = result.filter((t: any) =>
-          t.l1l2Ids?.some((idStr: string) => idStr.startsWith(selectedL1.value + '/'))
+          t.categories?.some((c: any) => c.l1Name === selectedL1.value)
         )
       }
     }
@@ -1018,7 +1025,13 @@
       result = result.filter((t: any) => {
         const matchName = t.name?.toLowerCase().includes(query)
         const matchId = t.id?.toLowerCase().includes(query)
-        const matchTag = t.tags?.some((tag: string) => tag.toLowerCase().includes(query))
+        const allTagNames = [
+          ...(t.tags?.acquisitionUnit ?? []),
+          ...(t.tags?.gripperType ?? []),
+          ...(t.tags?.scene ?? []),
+          ...(t.tags?.marketing ?? []),
+        ].map((tag: any) => tag.name)
+        const matchTag = allTagNames.some((name: string) => name.toLowerCase().includes(query))
         return matchName || matchId || matchTag
       })
     }
@@ -1030,7 +1043,9 @@
     if (selectedSort.value !== 'topConsole5') {
       const tagName = sortTagNames.value[selectedSort.value]
       if (tagName) {
-        result = result.filter((t: any) => t.tags?.includes(tagName))
+        result = result.filter((t: any) =>
+          t.tags?.marketing?.some((tag: any) => tag.name === tagName)
+        )
       }
     }
 
@@ -1042,7 +1057,7 @@
     switch (selectedSort.value) {
       case 'topConsole6': // 热销推荐
         // 优先按销量(需求量/库存)从高到低倒序
-        result.sort((a: any, b: any) => (b.demand_count || 0) - (a.demand_count || 0))
+        result.sort((a: any, b: any) => (b.demandCount || 0) - (a.demandCount || 0))
         break
 
       case 'topConsole7': // 最新上架

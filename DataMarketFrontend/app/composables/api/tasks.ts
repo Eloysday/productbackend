@@ -22,20 +22,40 @@ export interface OperateStep {
   desc: string
 }
 
+export interface TaskCategory {
+  l1Id: number
+  l1Name: string
+  l2Id: number
+  l2Name: string
+}
+
+export interface TaskTagItem {
+  id: number
+  name: string
+}
+
+export interface TaskTags {
+  acquisitionUnit: TaskTagItem[]
+  gripperType: TaskTagItem[]
+  marketing: TaskTagItem[]
+  scene: TaskTagItem[]
+}
+
 export interface Task {
   uid: string
   id: string
   name: string
-  desc: string[]
+  desc: string
   duration: number
-  operation_type: string
-  demand_count: number
+  operationType: string
+  demandCount: number
   image: string
-  tags: string[]
-  l1l2Ids: string[]
+  tags: TaskTags
+  categories: TaskCategory[]
   status: number
-  operate_steps: OperateStep[]
-  source_object_key: string | null
+  operateSteps: OperateStep[]
+  videoKey: string | null
+  publishedAt: string | null
 }
 
 export function useTasks() {

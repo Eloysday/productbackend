@@ -35,7 +35,7 @@ class TaskUpdate(BaseModel):
     status: Optional[int] = None
     operate_steps: Optional[List[Any]] = Field(None, alias="operateSteps", description="操作步骤")
     tag_ids: Optional[List[int]] = Field(None, alias="tagIds", description="标签ID列表")
-    category_ids: Optional[List[int]] = None
+    category_ids: Optional[List[int]] = Field(None, alias="categoryIds", description="分类ID列表")
     source_object_key: Optional[str] = Field(None, alias="source_object_key", description="视频上传的 source_object_key")
 
 class TaskStatusUpdate(BaseModel):
