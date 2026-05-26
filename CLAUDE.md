@@ -203,6 +203,94 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
+### 2026-05-26 — 数据商城 id 概念统一为管理端 DB 主键，SKU 作为展示标识
+
+**背景 / 触发**：用户要求数据商城前端把"ID"概念换成管理端的 SKU，即公开接口的 `task.id` 改为 DB 整数主键（与管理端统一），前端用 `task.sku` 作为展示/搜索标识，视图接口改用 sku 作路由参数。
+
+**改了什么**：
+- **`DataMarketBackend/app/services/task_service.py`**
+  - `formatDataMarketTasks`：`"id": task.sku` → `"id": task.id`（DB 整数），删除冗余的 `"dbId"` 字段；现在公开接口与管理端接口 `id` 含义完全一致
+- **`DataMarketBackend/app/routers/tasks.py`**
+  - `GET/POST /{id}/views` → `/{sku}/views`，路径参数重命名为 `sku`；service 层查询逻辑不变（仍按 `DataMarketTask.sku == sku` 查找）
+- **`DataMarketFrontend/app/composables/api/tasks.ts`**
+  - `Task.id: string` → `Task.id: number`；删除 `dbId` 字段；`useTaskViewsApi` 参数名 `taskId` → `sku`
+- **`DataMarketFrontend/app/pages/index.vue`**
+  - 所有 `task.id`/`item.id` 改为 `task.sku`/`item.sku`（isTaskInCart、addToCart、removeFromCart、toggleCart、getMaxStock、模板 key/display）
+  - 卡片底部 "ID: {{ task.id }}" → "SKU: {{ task.sku }}"；购物车行 "ID:{{ item.id }}" → "SKU:{{ item.sku }}"
+  - 搜索 `matchId`：`t.id?.toLowerCase()` → `t.sku?.toLowerCase()`
+- **`DataMarketFrontend/app/components/data-market/TaskDetailModal.vue`**
+  - `getVideoUrl(task?.id, ...)` → `task?.sku`；`checkInCart(task?.id)` → `task?.sku`（模板 3 处）
+  - `watch` 监听 `props.task?.id` → `props.task?.sku`
+  - `getVideoUrl(id, ...)` 函数签名 → `getVideoUrl(sku, ...)`
+
+**为什么这么做**：原公开接口把 `task.id` 设为 sku 字符串，与管理端（id = DB 整数）概念不同，导致混乱；统一为 DB 整数后两端 id 含义一致，SKU 单独作为展示/识别字段。
+
+**遗留 / 风险**：
+- 视图接口 URL 路径从 `/api/tasks/{id}/views` 变为 `/api/tasks/{sku}/views`，无缓存影响，但若有外部调用方依赖旧路径需注意
+- `getLatestPublishedTasks` 中 `"id": task.sku` 尚未改动（该接口仅供首页轮播展示，不涉及购物车/浏览量，可按需跟进）
+
+### 2026-05-26 — 公开/管理两个列表接口字段对齐，提取共享格式函数
+
+**背景 / 触发**：用户认为两个接口字段维护分散（如加 viewCount 需改两处），要求字段对齐并统一管理。
+
+**改了什么**：
+- **`DataMarketBackend/app/services/task_service.py`**
+  - 新增模块级函数 `_format_task_item(task) -> dict`，包含两端共用的 11 个核心字段（name/desc/duration/operationType/demandCount/viewCount/image/tags/categories/status/operateSteps/videoKey）；未来新增字段只改此处
+  - `formatDataMarketTasks`（公开接口）：改用 `_format_task_item` + `update`，补齐新增字段 `dbId`（DB主键）、`sku`、`createdAt`（原无）；`created_at`/`published_at` 统一改为 `.isoformat()` 字符串
+  - `getAdminTaskList` items（管理接口）：同样改用 `_format_task_item` + `update`，补齐新增字段 `uid`（原无）、`publishedAt`（原无）；`created_at` 改为 `.isoformat()`
+- **`DataMarketFrontend/app/composables/api/tasks.ts`**
+  - `Task` 接口新增：`dbId: number`、`sku: string`、`createdAt: string | null`；加注释说明 `id` 字段含义（公开接口路由参数，值等于 sku）
+- **`lumos_fastumi_manager_web/src/api/product.ts`**
+  - `ProductItem` 新增：`uid?: string`、`publishedAt?: string | null`；字段顺序重排，加注释说明 `id` 含义（DB 主键）
+
+**为什么这么做**：
+- 两接口的 `id` 含义故意不同（公开=SKU字符串，管理=DB整数），是路由参数依赖决定的，不可合并，但其余字段无理由不对齐
+- 提取 `_format_task_item` 后，下一次加字段只需 1 处改动，两端自动同步
+
+**遗留 / 风险**：
+- `_format_task_item` 内部调用了 `_classify_tags` 和 `_format_categories`，这两个函数需要 ORM 对象已加载关联（`joinedload` 已在调用侧做好），无风险
+- `task.created_at` 改为 `.isoformat()` 字符串后，manager_web 前端的 `$fmtDate(row.createdAt)` 接收字符串而非 datetime 对象——之前 FastAPI 也会把 datetime 序列化成 ISO string，行为一致，无 breaking change
+
+### 2026-05-26 — 管理端和商城端展示播放量字段
+
+**背景 / 触发**：用户希望在商品列表和商城卡片上展示播放量。
+
+**改了什么**：
+- **`DataMarketBackend/app/services/task_service.py`**：`formatDataMarketTasks` 和 `getAdminTaskList` 的每条 item 均新增 `viewCount: task.view_count` 字段输出
+- **`DataMarketFrontend/app/composables/api/tasks.ts`**：`Task` 接口增加 `viewCount: number`
+- **`DataMarketFrontend/app/pages/index.vue`**：商品卡片 footer 信息列（时长/库存/ID 同列）中间插入 `▶ X 次播放`；CSS 中 `.task-views` 复用 `.task-id`/`.task-duration` 的灰色小字样式
+- **`lumos_fastumi_manager_web/src/api/product.ts`**：`ProductItem` 增加 `viewCount?: number`
+- **`lumos_fastumi_manager_web/src/views/product/index.vue`**：表格列增加「播放量」列（插在「库存」列之后，0 或 null 显示"-"）
+
+**遗留 / 风险**：播放量不在管理端排序范围内，若需要按播放量排序需后端支持 order_by 参数。
+
+### 2026-05-26 — 营销标签自动计算：最新上架/最多播放改为系统赋值 + 弹框样式优化
+
+**背景 / 触发**：用户要求"最新上架"和"最多播放"由服务端自己计算自动赋值，不在编辑弹框中手动勾选，只需展示；同时优化整体弹框表单排版样式。
+
+**改了什么**：
+- **`DataMarketBackend/app/services/task_service.py`**
+  - `updateAdminTaskInfo`：在替换 `task.tags` 时增加保护逻辑——保留已有的自动计算标签（id 20 最新上架 / id 22 最多播放），防止前端提交 tagIds 时将其覆盖丢失
+- **`lumos_fastumi_manager_web/src/views/product/index.vue`**（多处修改）
+  - 新增 `AUTO_MARKETING_NAMES = new Set(['最新上架', '最多播放'])` 常量
+  - `editableMarketingTags` computed：过滤掉自动标签，只保留「热销推荐」「为您推荐」可手动勾选
+  - 新增 `editDetailAutoMarketingTags` computed：从 editDetailRow 的 marketing tags 中提取自动标签，用于只读展示
+  - `openEditDetail`：回填 `marketingTags` 时过滤掉自动标签名（防止自动标签出现在手动勾选项里）
+  - **只读商品详情弹框**：修复 `detailRow?.l1?.join("、")` 和 `detailRow?.l2?.join("、")` 使用旧字段名的 bug，改为从 `categories` 数组聚合 l1Name/l2Name
+  - **商品详情编辑弹框**营销推荐区域：改为两栏 grid 布局——左栏手动推荐复选框（仅热销推荐/为您推荐），右栏显示系统自动计算标签（最新上架/最多播放）为只读 badge + tooltip 说明
+  - **发布到商城弹框**营销推荐区域：同样改为两栏布局，右栏展示自动标签占位（上架后生效）
+  - 发布弹框图片上传：移除 `element-loading-text="上传中..."` 文字（上一轮遗漏）
+  - 发布弹框视频上传：移除 `<span>视频上传中，请稍候...</span>` 文字（上一轮遗漏）
+  - CSS：`.shelf-section-title` 统一改为与 `.pd-section-title` 相同的蓝色左边框风格；`.shelf-section` 加背景色和 padding；新增 `.marketing-grid` / `.marketing-group` / `.marketing-group-label` / `.marketing-help-icon` / `.marketing-auto-tags` / `.marketing-auto-info` / `.marketing-auto-desc` 样式
+
+**为什么这么做**：
+- `syncSystemTags` 后台线程已实现最新上架/最多播放的自动计算与写入 DB，但 `updateAdminTaskInfo` 直接替换 `task.tags = list(new_tags)` 会把自动标签一起清掉——用 `setdefault` 保留已有自动标签解决该冲突
+- 自动标签从可选 checkbox 移除，是为了防止管理员"手动固定"一个本不符合条件的标签（如明明播放量不在 Top10 却被勾上"最多播放"），保持数据语义一致
+
+**遗留 / 风险**：
+- 只读商品详情弹框中 `detailRow?.sample_videos` 已正确引用，但 `view_count`（浏览量）字段未在该弹框中展示，可以后续添加
+- `syncSystemTags` 仍跑在 main.py daemon thread，多 worker 部署会重复执行；Tag 表 `system_key` 字段重构（Phase 3）仍未做
+
 ### 2026-05-26 — API 响应结构重设计：tags 分组、categories 对象化、字段命名统一
 
 **背景 / 触发**：用户发现商品列表响应中存在 `l1`/`l2` 扁平字符串数组 + `tags` 混杂数字 ID 等不合理设计，要求重设计为更合理结构，并保证数据商城前端和管理端前端同步更新。

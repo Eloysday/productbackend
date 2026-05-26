@@ -42,13 +42,16 @@ export interface TaskTags {
 }
 
 export interface Task {
+  /** DB 主键（与管理端统一） */
+  id: number
+  sku: string
   uid: string
-  id: string
   name: string
   desc: string
   duration: number
   operationType: string
   demandCount: number
+  viewCount: number
   image: string
   tags: TaskTags
   categories: TaskCategory[]
@@ -56,6 +59,7 @@ export interface Task {
   operateSteps: OperateStep[]
   videoKey: string | null
   publishedAt: string | null
+  createdAt: string | null
 }
 
 export function useTasks() {
@@ -89,11 +93,11 @@ export function useTaskFilters() {
 export function useTaskViewsApi() {
   const apiBaseUrl = useApiBase()
 
-  const fetchViews = (taskId: string) =>
-    $fetch<ApiResponse<number>>(`/api/tasks/${taskId}/views`, { baseURL: apiBaseUrl })
+  const fetchViews = (sku: string) =>
+    $fetch<ApiResponse<number>>(`/api/tasks/${sku}/views`, { baseURL: apiBaseUrl })
 
-  const incrementViews = (taskId: string) =>
-    $fetch(`/api/tasks/${taskId}/views`, { baseURL: apiBaseUrl, method: 'POST' })
+  const incrementViews = (sku: string) =>
+    $fetch(`/api/tasks/${sku}/views`, { baseURL: apiBaseUrl, method: 'POST' })
 
   return { fetchViews, incrementViews }
 }

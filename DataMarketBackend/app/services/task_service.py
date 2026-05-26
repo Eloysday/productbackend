@@ -27,6 +27,24 @@ _GRIPPER_TYPE_NAMES = frozenset(["平动夹爪", "非平动夹爪"])
 _MARKETING_NAMES = frozenset(["热销推荐", "最新上架", "为您推荐", "最多播放"])
 
 
+def _format_task_item(task) -> dict:
+    """两个列表接口共用的核心字段；新增字段只改此处，两端自动同步。"""
+    return {
+        "name": task.name,
+        "desc": task.desc or "",
+        "duration": task.duration,
+        "operationType": task.operation_type,
+        "demandCount": task.demand_count,
+        "viewCount": task.view_count,
+        "image": task.image,
+        "tags": _classify_tags(task.tags),
+        "categories": _format_categories(task.categories),
+        "status": task.status,
+        "operateSteps": _parse_operate_steps(task),
+        "videoKey": task.source_object_key,
+    }
+
+
 def _classify_tags(tags) -> dict:
     """把 Tag ORM 对象列表按语义分组，返回 {acquisitionUnit, gripperType, marketing, scene}。"""
     groups: dict = {"acquisitionUnit": [], "gripperType": [], "marketing": [], "scene": []}
@@ -80,22 +98,15 @@ class TaskService:
     def formatDataMarketTasks(self, tasks):
         result = []
         for task in tasks:
-            result.append({
+            item = _format_task_item(task)
+            item.update({
+                "id": task.id,         # DB 主键（与管理端统一）
+                "sku": task.sku,
                 "uid": task.uid,
-                "id": task.sku,
-                "name": task.name,
-                "desc": task.desc or "",
-                "duration": task.duration,
-                "operationType": task.operation_type,
-                "demandCount": task.demand_count,
-                "image": task.image,
-                "tags": _classify_tags(task.tags),
-                "categories": _format_categories(task.categories),
-                "status": task.status,
-                "operateSteps": _parse_operate_steps(task),
-                "videoKey": task.source_object_key,
                 "publishedAt": task.published_at.isoformat() if task.published_at else None,
+                "createdAt": task.created_at.isoformat() if task.created_at else None,
             })
+            result.append(item)
         return result
     
     def getTaskViews(self, db: Session, id: str):
@@ -195,22 +206,16 @@ class TaskService:
         
         items = []
         for task in tasks:
-            items.append({
+            item = _format_task_item(task)
+            item.update({
+                # 管理端用 DB 主键做路由参数（PATCH /api/admin/tasks/{id} 依赖此值）
                 "id": task.id,
                 "sku": task.sku,
-                "name": task.name,
-                "duration": task.duration,
-                "demandCount": task.demand_count,
-                "operationType": task.operation_type,
-                "image": task.image,
-                "desc": task.desc or "",
-                "status": task.status,
-                "createdAt": task.created_at,
-                "categories": _format_categories(task.categories),
-                "tags": _classify_tags(task.tags),
-                "operateSteps": _parse_operate_steps(task),
-                "videoKey": task.source_object_key,
+                "uid": task.uid,       # 与公开接口对齐
+                "publishedAt": task.published_at.isoformat() if task.published_at else None,
+                "createdAt": task.created_at.isoformat() if task.created_at else None,
             })
+            items.append(item)
 
         return {"total": total, "items": items, "status_count": status_count}
     
@@ -290,7 +295,13 @@ class TaskService:
                 db.query(Tag).filter(Tag.id.in_(data.tag_ids)).all()
                 if data.tag_ids else []
             )
-            task.tags = list(new_tags)
+            # 保留自动计算标签（20 最新上架 / 22 最多播放），前端无权覆盖
+            _AUTO_TAG_IDS = frozenset({20, 22})
+            existing_auto = [t for t in task.tags if t.id in _AUTO_TAG_IDS]
+            merged = {t.id: t for t in new_tags}
+            for t in existing_auto:
+                merged.setdefault(t.id, t)
+            task.tags = list(merged.values())
 
         if data.category_ids is not None and len(data.category_ids) > 0:
             # 一次性取出所有指定 category，并补全 L2 对应的 L1（同样合并为 IN 查询）

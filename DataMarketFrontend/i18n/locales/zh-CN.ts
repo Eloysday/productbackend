@@ -112,7 +112,7 @@ export default {
     topConsole7: '最新上架',
     topConsole8: '为您推荐',
     topConsole9: '最多播放',
-    topConsole10: '搜索任务名称、ID或标签（如：毛巾、H011、柔性）',
+    topConsole10: '搜索任务名称、SKU或标签（如：毛巾、H011、柔性）',
   },
   floatingContact: {
     outterText: '需要帮助吗？👋',

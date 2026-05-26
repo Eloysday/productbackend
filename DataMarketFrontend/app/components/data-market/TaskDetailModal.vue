@@ -13,7 +13,7 @@
         <div class="video-section group">
           <video
             ref="videoRef"
-            :src="getVideoUrl(task?.id, task?.videoKey)"
+            :src="getVideoUrl(task?.sku, task?.videoKey)"
             :poster="resolveImageUrl(task?.image ?? '')"
             :controls="isPlaying || isSeeking"
             muted
@@ -206,12 +206,12 @@
 
               <button
                 class="btn-action-large"
-                :class="{ 'is-added': checkInCart(task?.id) }"
-                :disabled="checkInCart(task?.id)"
+                :class="{ 'is-added': checkInCart(task?.sku) }"
+                :disabled="checkInCart(task?.sku)"
                 @click="handleToggle"
               >
                 <svg
-                  v-if="!checkInCart(task?.id)"
+                  v-if="!checkInCart(task?.sku)"
                   class="icon-sm"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -232,7 +232,7 @@
                 >
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
-                {{ checkInCart(task?.id) ? '已加入' : '加入需求清单' }}
+                {{ checkInCart(task?.sku) ? '已加入' : '加入需求清单' }}
               </button>
             </div>
           </div>
@@ -303,10 +303,10 @@
   const { fetchViews, incrementViews } = useTaskViewsApi()
   // 监听弹窗打开和任务变化，触发浏览量逻辑
   watch(
-    () => [props.visible, props.task?.id],
-    async ([isVisible, taskId]) => {
-      if (isVisible && taskId) {
-        await fetchAndIncrementViews(taskId as string)
+    () => [props.visible, props.task?.sku],
+    async ([isVisible, sku]) => {
+      if (isVisible && sku) {
+        await fetchAndIncrementViews(sku as string)
       }
     }
   )
@@ -409,9 +409,9 @@
   } = useRuntimeConfig()
   const { resolveImageUrl } = useImageUrl()
 
-  const getVideoUrl = (id: string, sourceObjectKey?: string) => {
+  const getVideoUrl = (sku: string, sourceObjectKey?: string) => {
     if (sourceObjectKey) return deliveryBaseUrl + sourceObjectKey
-    return tosBaseUrl + id + '.mp4'
+    return tosBaseUrl + sku + '.mp4'
   }
 
   const getHandType = (tags: { id: number; name: string }[]) => {
