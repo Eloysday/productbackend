@@ -29,8 +29,8 @@ class TaskUpdate(BaseModel):
     name: Optional[str] = None
     desc: Optional[str] = None
     duration: Optional[int] = None
-    demand_count: Optional[int] = None
-    operation_type: Optional[str] = None
+    demand_count: Optional[int] = Field(None, alias="demandCount")
+    operation_type: Optional[str] = Field(None, alias="operationType")
     image: Optional[str] = None
     status: Optional[int] = None
     operate_steps: Optional[List[Any]] = Field(None, alias="operateSteps", description="操作步骤")
