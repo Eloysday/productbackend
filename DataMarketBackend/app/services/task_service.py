@@ -186,7 +186,12 @@ class TaskService:
             query = query.filter(DataMarketTask.status == filters["status"])
 
         total = query.order_by(None).distinct().count()
-        tasks = query.order_by(DataMarketTask.created_at.desc()).offset(skip).limit(size).all()
+        # 筛选"最多播放"时按播放量倒序，其余按创建时间倒序
+        if '最多播放' in (filters.get('marketing_tags') or []):
+            order_col = DataMarketTask.view_count.desc()
+        else:
+            order_col = DataMarketTask.created_at.desc()
+        tasks = query.order_by(order_col).offset(skip).limit(size).all()
 
         # 2) status_count：基于非 status 筛选 GROUP BY status 计数
         #    一次拿到 online / offline 两 tab 的总数，省掉前端 2 个并发 count 请求
