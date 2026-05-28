@@ -88,7 +88,6 @@
 <script setup lang="ts">
   import { computed } from 'vue'
   const { t } = useI18n()
-  console.log(t)
   const props = defineProps<{
     categories: any[]
     selectedL1: string | null

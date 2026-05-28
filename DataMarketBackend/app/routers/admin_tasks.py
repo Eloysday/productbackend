@@ -43,12 +43,14 @@ def get_admin_task_list(
         }
         
         result = task_service.getAdminTaskList(db, current, size, filters)
-        
+
         return successResponse({
             "total": result["total"],
             "current": current,
             "size": size,
-            "items": result["items"]
+            "items": result["items"],
+            # 同一筛选条件下 online / offline 两个 tab 的总数，省前端 2 个并发 count 请求
+            "status_count": result.get("status_count", {"online": 0, "offline": 0}),
         })
     except Exception as e:
         return errorResponse(f"获取任务商品列表失败: {str(e)}")
@@ -65,6 +67,14 @@ def create_admin_task(task: TaskCreate, db: Session = Depends(get_db)):
         return errorResponse(str(e), 400)
     except Exception as e:
         return errorResponse(str(e))
+
+@router.get("/skus")
+def get_admin_task_skus(db: Session = Depends(get_db)):
+    try:
+        skus = task_service.getAdminTaskSkus(db)
+        return successResponse(skus)
+    except Exception as e:
+        return errorResponse(f"获取商品 SKU 列表失败: {str(e)}")
 
 @router.get("/filter")
 def get_admin_filter_options(db: Session = Depends(get_db)):

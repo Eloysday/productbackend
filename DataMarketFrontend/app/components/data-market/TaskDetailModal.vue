@@ -13,7 +13,7 @@
         <div class="video-section group">
           <video
             ref="videoRef"
-            :src="getVideoUrl(task?.id, task?.source_object_key)"
+            :src="getVideoUrl(task?.sku, task?.videoKey)"
             :poster="resolveImageUrl(task?.image ?? '')"
             :controls="isPlaying || isSeeking"
             muted
@@ -122,11 +122,11 @@
                 </div>
                 <div class="spec-item">
                   <span class="spec-label">夹爪类型</span
-                  ><span class="spec-val">{{ getGripperType(task.tags) }}</span>
+                  ><span class="spec-val">{{ getGripperType(task.tags?.gripperType ?? []) }}</span>
                 </div>
                 <div class="spec-item">
                   <span class="spec-label">单双臂型</span
-                  ><span class="spec-val">{{ getHandType(task.tags) }}</span>
+                  ><span class="spec-val">{{ getHandType(task.tags?.acquisitionUnit ?? []) }}</span>
                 </div>
                 <div class="spec-item">
                   <span class="spec-label">采样频率</span
@@ -206,12 +206,12 @@
 
               <button
                 class="btn-action-large"
-                :class="{ 'is-added': checkInCart(task?.id) }"
-                :disabled="checkInCart(task?.id)"
+                :class="{ 'is-added': checkInCart(task?.sku) }"
+                :disabled="checkInCart(task?.sku)"
                 @click="handleToggle"
               >
                 <svg
-                  v-if="!checkInCart(task?.id)"
+                  v-if="!checkInCart(task?.sku)"
                   class="icon-sm"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -232,7 +232,7 @@
                 >
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
-                {{ checkInCart(task?.id) ? '已加入' : '加入需求清单' }}
+                {{ checkInCart(task?.sku) ? '已加入' : '加入需求清单' }}
               </button>
             </div>
           </div>
@@ -303,27 +303,60 @@
   const { fetchViews, incrementViews } = useTaskViewsApi()
   // 监听弹窗打开和任务变化，触发浏览量逻辑
   watch(
-    () => [props.visible, props.task?.id],
-    async ([isVisible, taskId]) => {
-      if (isVisible && taskId) {
-        await fetchAndIncrementViews(taskId as string)
+    () => [props.visible, props.task?.sku],
+    async ([isVisible, sku]) => {
+      if (isVisible && sku) {
+        await fetchAndIncrementViews(sku as string)
       }
     }
   )
+  // 浏览量 +1 的 cooldown：同一 sku 30 分钟内只 +1 一次，防止用户反复打开刷量
+  const VIEW_COOLDOWN_MS = 30 * 60 * 1000
+  const VIEW_COOLDOWN_KEY = 'fastumi-view-cooldown'
+
+  const readCooldownMap = (): Record<string, number> => {
+    if (typeof sessionStorage === 'undefined') return {}
+    try {
+      return JSON.parse(sessionStorage.getItem(VIEW_COOLDOWN_KEY) || '{}')
+    } catch {
+      return {}
+    }
+  }
+
+  const writeCooldownMap = (map: Record<string, number>) => {
+    if (typeof sessionStorage === 'undefined') return
+    try {
+      sessionStorage.setItem(VIEW_COOLDOWN_KEY, JSON.stringify(map))
+    } catch {
+      /* 容忍配额错误 */
+    }
+  }
+
+  const shouldIncrementView = (taskId: string): boolean => {
+    const map = readCooldownMap()
+    const last = map[taskId] || 0
+    if (Date.now() - last < VIEW_COOLDOWN_MS) return false
+    map[taskId] = Date.now()
+    writeCooldownMap(map)
+    return true
+  }
+
   const fetchAndIncrementViews = async (taskId: string) => {
     try {
       const data = await fetchViews(taskId)
-      const tempTask = { id: taskId, viewCount: data?.data || 0 }
+      const tempTask = { sku: taskId, viewCount: data?.data || 0 }
       realViewCount.value = getDisplayViews(tempTask)
-      setTimeout(() => incrementViews(taskId), 500)
+      if (shouldIncrementView(taskId)) {
+        setTimeout(() => incrementViews(taskId), 500)
+      }
     } catch (e) {
       console.error('浏览量更新失败:', e)
     }
   }
 
   const formattedDescSteps = computed(() => {
-    // 优先读取新的 operate_steps 字段，没有则兜底读 desc
-    const stepsData = props.task?.operate_steps || props.task?.desc
+    // 优先读取 operateSteps，没有则兜底读 desc
+    const stepsData = props.task?.operateSteps || props.task?.desc
     if (!stepsData) return []
 
     // 如果存入数据库的已经是完美的 JSON 数组，直接返回
@@ -376,18 +409,18 @@
   } = useRuntimeConfig()
   const { resolveImageUrl } = useImageUrl()
 
-  const getVideoUrl = (id: string, sourceObjectKey?: string) => {
+  const getVideoUrl = (sku: string, sourceObjectKey?: string) => {
     if (sourceObjectKey) return deliveryBaseUrl + sourceObjectKey
-    return tosBaseUrl + id + '.mp4'
+    return tosBaseUrl + sku + '.mp4'
   }
 
-  const getHandType = (tags: string[]) => {
-    if (tags.includes('单臂')) return '单臂'
-    else return '双臂'
+  const getHandType = (tags: { id: number; name: string }[]) => {
+    if (tags.some((t) => t.name === '单臂')) return '单臂'
+    return '双臂'
   }
-  const getGripperType = (tags: string[]) => {
-    if (tags.includes('平动夹爪')) return '平动'
-    else return '非平动'
+  const getGripperType = (tags: { id: number; name: string }[]) => {
+    if (tags.some((t) => t.name === '平动夹爪')) return '平动'
+    return '非平动'
   }
 
   const formattedDuration = computed(() => {
@@ -398,31 +431,11 @@
     return `${m}:${s.toString().padStart(2, '0')}`
   })
 
+  // 100 条报价：用 usePricing 与首页共用同一份完整矩阵；详情卡按 general/no 计算
+  const { calculatePriceFor100 } = usePricing()
   const priceFor100 = computed(() => {
     if (!props.task) return '0.00'
-    const safeOpType = props.task.operation_type || 'two_hand'
-    const safeDuration = props.task.duration || 30
-
-    const BASE_PRICE_MATRIX: Record<string, Record<string, any>> = {
-      general: {
-        no: { '0-10': 0.66, '10-30': 0.78, '30-50': 0.99 },
-        yes: { '0-10': 0.88, '10-30': 1.0, '30-50': 1.28 },
-      },
-    }
-
-    const base = BASE_PRICE_MATRIX['general']!['no']
-    let unitPrice = 0
-    if (safeDuration <= 10) unitPrice = base['0-10']
-    else if (safeDuration <= 30) unitPrice = base['10-30']
-    else if (safeDuration <= 50) unitPrice = base['30-50']
-    else {
-      const d = base['30-50'] - base['10-30']
-      const extraSteps = Math.ceil((safeDuration - 50) / 20)
-      unitPrice = base['30-50'] + extraSteps * d
-    }
-
-    const coefficient = safeOpType === 'one_hand' || safeOpType.includes('单') ? 1 : 1.8
-    return (unitPrice * 100 * coefficient).toFixed(2)
+    return calculatePriceFor100(props.task.operationType || 'two_hand', props.task.duration || 30)
   })
 
   // let isSeeking = false

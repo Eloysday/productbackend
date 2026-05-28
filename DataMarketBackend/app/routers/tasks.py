@@ -10,9 +10,9 @@ router = APIRouter(prefix="/tasks", tags=["tasks"], redirect_slashes=False)
 @router.get("")
 def get_tasks(db: Session = Depends(get_db)):
     try:
+        # demand_count >= 100 已在 service 层 SQL where 完成
         tasks = task_service.getDataMarketTasks(db)
-        filtered_tasks = [t for t in tasks if t["demand_count"] >= 100]
-        return successResponse(filtered_tasks)
+        return successResponse(tasks)
     except Exception as e:
         return errorResponse(f"获取数据商城商品列表失败: {str(e)}")
 
@@ -32,18 +32,18 @@ def get_latest_publish(db: Session = Depends(get_db)):
     except Exception as e:
         return errorResponse(f"获取最新上架任务失败: {str(e)}")
 
-@router.get("/{id}/views")
-def get_task_views(id: str, db: Session = Depends(get_db)):
+@router.get("/{sku}/views")
+def get_task_views(sku: str, db: Session = Depends(get_db)):
     try:
-        views = task_service.getTaskViews(db, id)
+        views = task_service.getTaskViews(db, sku)
         return successResponse(views)
     except Exception as e:
         return errorResponse(f"获取浏览量失败: {str(e)}")
 
-@router.post("/{id}/views")
-def increment_task_views(id: str, db: Session = Depends(get_db)):
+@router.post("/{sku}/views")
+def increment_task_views(sku: str, db: Session = Depends(get_db)):
     try:
-        new_total = task_service.incrementTaskViews(db, id, 1)
+        new_total = task_service.incrementTaskViews(db, sku, 1)
         return successResponse(new_total)
     except Exception as e:
         return errorResponse(f"更新浏览量失败: {str(e)}")

@@ -41,7 +41,7 @@
 
               <div class="task-tags-container">
                 <div
-                  v-for="(tag, index) in task.tags?.slice(0, 3)"
+                  v-for="(tag, index) in filterDisplayTags(task.tags).slice(0, 3)"
                   :key="index"
                   class="tag-item-wrapper"
                 >
@@ -49,11 +49,11 @@
                   <div v-if="tag.length > 5" class="tag-tooltip">{{ tag }}</div>
                 </div>
 
-                <div v-if="task.tags?.length > 3" class="tag-item-wrapper">
+                <div v-if="filterDisplayTags(task.tags).length > 3" class="tag-item-wrapper">
                   <span class="tag-label">...</span>
                   <div class="tag-tooltip extra-tags-tooltip">
                     <span
-                      v-for="(extraTag, idx) in task.tags.slice(3)"
+                      v-for="(extraTag, idx) in filterDisplayTags(task.tags).slice(3)"
                       :key="idx"
                       class="extra-tag-item"
                     >
@@ -66,21 +66,23 @@
               <div class="card-footer">
                 <div class="card-footer-container">
                   <span class="task-duration">时长: {{ task.duration }} s</span>
-                  <span class="task-quantity">库存数量: {{ formatStock(task.demand_count) }}</span>
-                  <span class="task-id">ID: {{ task.id }}</span>
+                  <span class="task-quantity">库存数量: {{ formatStock(task.demandCount) }}</span>
+                  <span class="task-views">▶ {{ getDisplayViews(task) }} 次播放</span>
+                  <span class="task-id">SKU: {{ shortSku(task.sku) }}</span>
                 </div>
 
                 <button
                   class="btn-add"
-                  :class="{ added: isTaskInCart(task.id) }"
+                  :class="{ added: isTaskInCart(task.sku) }"
                   @click.stop="addToCart(task)"
                 >
-                  {{ isTaskInCart(task.id) ? '已添加' : '+ 加入需求清单' }}
+                  {{ isTaskInCart(task.sku) ? '已添加' : '+ 加入需求清单' }}
                 </button>
               </div>
             </div>
           </div>
-          <div v-if="filteredTasks.length === 0" class="empty-state card">
+          <div v-if="tasksLoading" class="empty-state card">加载中...</div>
+          <div v-else-if="filteredTasks.length === 0" class="empty-state card">
             <template v-if="searchQuery"> 未找到相关任务，建议尝试其他关键词 </template>
             <template v-else> 该分类下暂无数据。 </template>
           </div>
@@ -102,7 +104,7 @@
       <div class="cart-body">
         <div v-if="cart.length === 0" class="empty-cart">清单为空，快去添加需求吧~</div>
 
-        <div v-for="item in cart" :key="item.id" class="cart-item">
+        <div v-for="item in cart" :key="item.sku" class="cart-item">
           <div class="item-checkbox-wrapper">
             <input v-model="item.selected" type="checkbox" class="custom-checkbox" />
           </div>
@@ -120,12 +122,12 @@
           <div class="item-info-wrapper">
             <div class="item-title-row">
               <h4 class="item-title">{{ item.name }}</h4>
-              <button class="btn-delete" @click="removeFromCart(item.id)">
+              <button class="btn-delete" @click="removeFromCart(item.sku)">
                 <img src="/images/data-market/general/trash_can.svg" alt="delete_icon" />
               </button>
             </div>
 
-            <div class="item-id">ID:{{ item.id }}</div>
+            <div class="item-id">SKU:{{ shortSku(item.sku) }}</div>
 
             <div class="item-controls-row">
               <div class="item-qty">
@@ -145,7 +147,7 @@
                 <span class="price-label">预估：</span>
                 <span class="price-value">
                   <span class="currency">¥</span>
-                  {{ calculatePrice(item.operation_type, item.duration, item.demand_count) }}
+                  {{ calculatePrice(item.operationType, item.duration, item.demand_count) }}
                 </span>
               </div>
             </div>
@@ -252,14 +254,9 @@
                   @blur="validateIndustry"
                 >
                   <option value="" disabled>请选择所属行业</option>
-                  <option value="工业">工业</option>
-                  <option value="物流">物流</option>
-                  <option value="医疗">医疗</option>
-                  <option value="教育">教育</option>
-                  <option value="科研">科研</option>
-                  <option value="农业">农业</option>
-                  <option value="餐饮">餐饮</option>
-                  <option value="家政">家政</option>
+                  <option v-for="opt in INDUSTRY_OPTIONS" :key="opt.value" :value="opt.value">
+                    {{ opt.label }}
+                  </option>
                 </select>
               </div>
             </div>
@@ -352,7 +349,7 @@
             </div>
             <div class="form-section hcaptcha-section">
               <vue-hcaptcha
-                sitekey="f510fd54-c3ac-49d4-b380-484605f24a8e"
+                :sitekey="hcaptchaSiteKey"
                 @verify="onCaptchaVerified"
                 @expired="onCaptchaExpired"
                 @error="onCaptchaExpired"
@@ -400,7 +397,7 @@
             </div>
 
             <div class="summary-list-scroll">
-              <div v-for="item in selectedCartItems" :key="item.id" class="sum-item-new">
+              <div v-for="item in selectedCartItems" :key="item.sku" class="sum-item-new">
                 <div class="sum-item-name">{{ item.name }}</div>
                 <div class="sum-item-bot">
                   <span class="sum-item-qty">数量: {{ item.demand_count }}</span>
@@ -409,7 +406,7 @@
                     <strong
                       >¥
                       {{
-                        calculatePrice(item.operation_type, item.duration, item.demand_count)
+                        calculatePrice(item.operationType, item.duration, item.demand_count)
                       }}</strong
                     ></span
                   >
@@ -469,7 +466,6 @@
     layout: 'data-market',
   })
   const config = useRuntimeConfig()
-  console.log('config.public.appEnv:', config.public.appEnv)
 
   // 任务卡片详情
   const isDetailModalOpen = ref(false)
@@ -480,18 +476,18 @@
   const selectedL2 = ref<string | null>(null)
   const selectedSort = ref('topConsole5')
 
-  // 排序 tab 的 i18n key 与后端存储的中文 tag 名对应关系
-  const SORT_TAG_NAMES: Record<string, string> = {
-    topConsole6: '热销推荐',
-    topConsole7: '最新上架',
-    topConsole8: '为您推荐',
-    topConsole9: '最多播放',
-  }
+  const { INDUSTRY_OPTIONS, isValidIndustry } = useMarketEnums()
+  // 排序 tab key → 营销 tag 名（顺序与后端 marketing_tags 固定对应：热销推荐/最新上架/为您推荐/最多播放）
+  const SORT_CONSOLE_KEYS = ['topConsole6', 'topConsole7', 'topConsole8', 'topConsole9'] as const
+  const sortTagNames = computed(() => {
+    const names = filterOptions.value?.marketing_tags ?? []
+    return Object.fromEntries(SORT_CONSOLE_KEYS.map((key, i) => [key, names[i] ?? '']))
+  })
+  const hcaptchaSiteKey = config.public.hcaptchaSiteKey as string
 
   const openDetailModal = (task: any) => {
     currentDetailTask.value = task
     isDetailModalOpen.value = true
-    console.log('detail....')
   }
 
   const closeDetailModal = () => {
@@ -523,42 +519,16 @@
     物流仓储: 95,
   }
 
-  // 动态计算生成左侧分类树 (取所有任务的 l1l2Ids 并集)
+  // 分类树：结构来自 /api/tasks/filter，不依赖 allTasks 加载状态（allTasks 用 lazy，会导致初始空集合）
   const categories = computed(() => {
-    const catMap: any = {}
-
-    allTasks.value.forEach((task: { l1l2Ids: string[] }) => {
-      if (!task.l1l2Ids) return
-      task.l1l2Ids.forEach((l1l2: string) => {
-        const parts: any = l1l2.split('/') // 按 "/" 分割 L1 和 L2
-        if (parts.length >= 2) {
-          const l1 = parts[0].trim()
-          const l2 = parts[1].trim()
-          if (!catMap[l1]) {
-            catMap[l1] = new Set()
-          }
-          catMap[l1].add(l2)
-        }
-      })
-    })
-
-    // 转换成左侧树形数组结构
-    return Object.keys(catMap)
+    return (filterOptions.value?.l1l2 ?? [])
       .map((l1) => {
-        return {
-          id: l1,
-          name: l1,
-          weight: categoryWeightMap[l1] || 0, // 注入权重
-          children: Array.from(catMap[l1]).map((l2) => ({
-            id: `${l1}/${l2}`,
-            name: l2,
-          })),
-        }
+        const children = l1.children.map((l2) => ({ id: `${l1.name}/${l2.name}`, name: l2.name }))
+        return { id: l1.name, name: l1.name, weight: categoryWeightMap[l1.name] || 0, children }
       })
+      .filter((l1) => l1.children.length > 0)
       .sort((a, b) => {
-        if (b.weight !== a.weight) {
-          return b.weight - a.weight
-        }
+        if (b.weight !== a.weight) return b.weight - a.weight
         return a.name.localeCompare(b.name)
       })
   })
@@ -586,50 +556,31 @@
     return tag.length > 5 ? tag.substring(0, 4) + '...' : tag
   }
 
+  // 剥离 SKU 的日期前缀（前8位），与管理端 generateShortCode 逻辑一致
+  const shortSku = (sku: string) => (sku && sku.length > 8 ? sku.slice(8) : sku)
+
+  // 商品卡片展示非营销标签（采集单元 + 夹爪类型 + 场景）
+  const filterDisplayTags = (tags: any) => {
+    if (!tags) return []
+    return [
+      ...(tags.acquisitionUnit ?? []),
+      ...(tags.gripperType ?? []),
+      ...(tags.scene ?? []),
+    ].map((t: any) => t.name)
+  }
+
   const { resolveImageUrl } = useImageUrl()
-  const { data: allTasks } = await useTasks()
+  const { data: allTasks, pending: tasksLoading } = await useTasks()
+  const { data: filterOptions } = await useTaskFilters()
   const { createInquiry } = useInquiriesApi()
 
-  // 计价规则
-  const calculatePrice = (operationType: string, duration: number, count: number) => {
-    const safeOpType = operationType || 'two_hand'
-    const safeDuration = duration || 30
-    const safeCount = count || 0
-
-    const BASE_PRICE_MATRIX: Record<string, Record<string, any>> = {
-      general: {
-        no: { '0-10': 0.66, '10-30': 0.78, '30-50': 0.99 },
-        yes: { '0-10': 0.88, '10-30': 1.0, '30-50': 1.28 },
-      },
-      custom: {
-        no: { '0-10': 1.88, '10-30': 2.28, '30-50': 2.88 },
-        yes: { '0-10': 2.56, '10-30': 3.28, '30-50': 3.88 },
-      },
-    }
-
-    const type = formData.value.service_type
-    const label = formData.value.is_labeled
-    const base = BASE_PRICE_MATRIX?.[type]?.[label]
-
-    // 动态计算该时长的单价
-    let unitPrice = 0
-    if (safeDuration <= 10) {
-      unitPrice = base['0-10']
-    } else if (safeDuration <= 30) {
-      unitPrice = base['10-30']
-    } else if (safeDuration <= 50) {
-      unitPrice = base['30-50']
-    } else {
-      // 超过50秒的每超过20秒累加一次d
-      const d = base['30-50'] - base['10-30']
-      const extraSteps = Math.ceil((safeDuration - 50) / 20)
-      unitPrice = base['30-50'] + extraSteps * d
-    }
-
-    // 单双手系数判定
-    const coefficient = safeOpType === 'one_hand' || safeOpType.includes('单') ? 1 : 1.8
-    return (unitPrice * safeCount * coefficient).toFixed(2)
-  }
+  // 计价规则：抽到 usePricing composable，与 TaskDetailModal 共用同一份矩阵
+  const { calculatePrice: basePriceCalc } = usePricing()
+  const calculatePrice = (operationType: string, duration: number, count: number) =>
+    basePriceCalc(operationType, duration, count, {
+      serviceType: formData.value.service_type as 'general' | 'custom',
+      isLabeled: formData.value.is_labeled as 'no' | 'yes',
+    })
 
   //  需求清单 - 购物车状态
   const cart = useState<any[]>('market-cart', () => [])
@@ -663,14 +614,14 @@
     { deep: true }
   )
 
-  const isTaskInCart = (id: string) => !!cart.value.find((item) => item.id === id)
+  const isTaskInCart = (sku: string) => !!cart.value.find((item) => item.sku === sku)
 
   const addToCart = (task: any) => {
-    if (!isTaskInCart(task.id)) {
+    if (!isTaskInCart(task.sku)) {
       cart.value.push({
         ...task,
-        original_stock: task.demand_count, // 保护真实存量不被覆盖
-        demand_count: 100, // 默认100先 - 看需求再改
+        original_stock: task.demandCount, // 保护真实存量不被覆盖
+        demand_count: 100, // 购物车内部数量字段（默认100）
         selected: true, // 加入购物车时默认勾选
         showError: false, // 初始化动画状态
       })
@@ -692,7 +643,7 @@
   // 计算：已勾选的总预估费用
   const cartTotalPrice = computed(() => {
     const total = selectedCartItems.value.reduce((sum, item) => {
-      return sum + parseFloat(calculatePrice(item.operation_type, item.duration, item.demand_count))
+      return sum + parseFloat(calculatePrice(item.operationType, item.duration, item.demand_count))
     }, 0)
     return total.toFixed(2)
   })
@@ -737,10 +688,10 @@
     }
 
     if (taskList.length > 0) {
-      task = taskList.find((t: any) => t.id === item.id)
+      task = taskList.find((t: any) => t.sku === item.sku)
     }
 
-    const stock = task ? task.demand_count : item.original_stock || 10000
+    const stock = task ? task.demandCount : item.original_stock || 10000
     const max = formatStock(stock)
     return max < 100 ? 100 : max // 保证下限不能低于 100
   }
@@ -785,12 +736,12 @@
     item.demand_count = val
   }
 
-  const removeFromCart = (id: string) => {
-    cart.value = cart.value.filter((item) => item.id !== id)
+  const removeFromCart = (sku: string) => {
+    cart.value = cart.value.filter((item) => item.sku !== sku)
   }
   const toggleCart = (task: any) => {
-    if (isTaskInCart(task.id)) {
-      removeFromCart(task.id)
+    if (isTaskInCart(task.sku)) {
+      removeFromCart(task.sku)
     } else {
       addToCart(task)
     }
@@ -871,13 +822,6 @@
     return (serviceFee + deliveryFee.value + depositFee.value).toFixed(2)
   })
 
-  // 如果当前选了百度云，但数据量超了2TB，自动清空选项
-  watch(estimatedDataVolume, (newVal) => {
-    if (newVal > 2 && formData.value.transfer_method === '百度云') {
-      formData.value.transfer_method = ''
-    }
-  })
-
   // 报价表单咨询校验逻辑
   const validateCompany = () => {
     formErrors.value.company = formData.value.company.trim() === ''
@@ -893,16 +837,7 @@
   }
 
   const validateIndustry = () => {
-    formErrors.value.industry = ![
-      '工业',
-      '物流',
-      '医疗',
-      '教育',
-      '科研',
-      '农业',
-      '餐饮',
-      '家政',
-    ].includes(formData.value.industry)
+    formErrors.value.industry = !isValidIndustry(formData.value.industry)
   }
 
   const validateUrgentDesc = () => {
@@ -930,16 +865,7 @@
     const isPhoneValid = /^\d+$/.test(formData.value.contact.trim())
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     const isEmailValid = emailRegex.test(formData.value.email)
-    const isIndustryValid = [
-      '工业',
-      '物流',
-      '医疗',
-      '教育',
-      '科研',
-      '农业',
-      '餐饮',
-      '家政',
-    ].includes(formData.value.industry)
+    const isIndustryValid = isValidIndustry(formData.value.industry)
     const isTransferValid = true
     const isDeliveryValid = formData.value.delivery_time !== ''
     const isUrgentValid =
@@ -969,7 +895,7 @@
     const processedCartItems = selectedCartItems.value.map((item) => {
       return {
         ...item,
-        itemPrice: calculatePrice(item.operation_type, item.duration, item.demand_count),
+        itemPrice: calculatePrice(item.operationType, item.duration, item.demand_count),
       }
     })
 
@@ -1087,10 +1013,12 @@
     // 1. 分类过滤 (交集)
     if (selectedL1.value) {
       if (selectedL2.value) {
-        result = result.filter((t: any) => t.l1l2Ids?.includes(selectedL2.value))
+        result = result.filter((t: any) =>
+          t.categories?.some((c: any) => `${c.l1Name}/${c.l2Name}` === selectedL2.value)
+        )
       } else {
         result = result.filter((t: any) =>
-          t.l1l2Ids?.some((idStr: string) => idStr.startsWith(selectedL1.value + '/'))
+          t.categories?.some((c: any) => c.l1Name === selectedL1.value)
         )
       }
     }
@@ -1100,8 +1028,14 @@
       const query = searchQuery.value.toLowerCase().trim()
       result = result.filter((t: any) => {
         const matchName = t.name?.toLowerCase().includes(query)
-        const matchId = t.id?.toLowerCase().includes(query)
-        const matchTag = t.tags?.some((tag: string) => tag.toLowerCase().includes(query))
+        const matchId = t.sku?.toLowerCase().includes(query)
+        const allTagNames = [
+          ...(t.tags?.acquisitionUnit ?? []),
+          ...(t.tags?.gripperType ?? []),
+          ...(t.tags?.scene ?? []),
+          ...(t.tags?.marketing ?? []),
+        ].map((tag: any) => tag.name)
+        const matchTag = allTagNames.some((name: string) => name.toLowerCase().includes(query))
         return matchName || matchId || matchTag
       })
     }
@@ -1109,14 +1043,13 @@
     // ==========================================
     // 3. 营销标签过滤 (Filter)
     // ==========================================
-    // 只要不是"综合排序"，就严格过滤出包含对应 Tag 的商品
+    // 综合排序不过滤；其余 tab 严格按对应营销 tag 过滤（与管理端逻辑一致）
     if (selectedSort.value !== 'topConsole5') {
-      const tagName = SORT_TAG_NAMES[selectedSort.value]
+      const tagName = sortTagNames.value[selectedSort.value]
       if (tagName) {
-        const taggedResult = result.filter((t: any) => t.tags?.includes(tagName))
-        if (taggedResult.length > 10) {
-          result = taggedResult
-        }
+        result = result.filter((t: any) =>
+          t.tags?.marketing?.some((tag: any) => tag.name === tagName)
+        )
       }
     }
 
@@ -1128,7 +1061,7 @@
     switch (selectedSort.value) {
       case 'topConsole6': // 热销推荐
         // 优先按销量(需求量/库存)从高到低倒序
-        result.sort((a: any, b: any) => (b.demand_count || 0) - (a.demand_count || 0))
+        result.sort((a: any, b: any) => (b.demandCount || 0) - (a.demandCount || 0))
         break
 
       case 'topConsole7': // 最新上架
@@ -1141,8 +1074,8 @@
         break
 
       case 'topConsole9': // 最多播放
-        // 按浏览量从高到低排序
-        result.sort((a: any, b: any) => getDisplayViews(b) - getDisplayViews(a))
+        // 按真实播放量排序，不用展示值（展示值含随机虚拟基数，会破坏排名）
+        result.sort((a: any, b: any) => (b.viewCount || 0) - (a.viewCount || 0))
         break
 
       case 'topConsole8': // 为您推荐
@@ -1387,13 +1320,12 @@
     border-color: rgba(0, 0, 0, 0.85) transparent transparent transparent;
   }
 
-  /* 鼠标悬浮时，动画延迟 1s 后执行 */
   .tag-item-wrapper:hover .tag-tooltip {
     visibility: visible;
     opacity: 1;
     transition:
-      visibility 0s 0.5s,
-      opacity 0.2s 1s;
+      visibility 0s 0.3s,
+      opacity 0.2s 0.3s;
   }
 
   /* 超过3个标签的折叠气泡排版 */
@@ -1487,7 +1419,8 @@
     gap: 0.3rem;
   }
   .task-id,
-  .task-duration {
+  .task-duration,
+  .task-views {
     font-size: 0.75rem;
     color: #94a3b8;
     font-family: monospace;
