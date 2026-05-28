@@ -203,6 +203,28 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
+### 2026-05-28 — 订单列表接口加 status_count，管理端订单 tab 计数从 6 次并发降为 1 次
+
+**背景 / 触发**：之前优化只覆盖了商品列表（product/index.vue），漏掉了 manager_web 订单模块 `src/views/order/index.vue`。订单列表沿用旧的"每个 tab 各发一个 count 请求"模式（`loadTabCounts` 一次切 tab 触发 6 个并发 `getOrderList`），需与商品列表的 `status_count` 方案对齐。
+
+**改了什么**：
+- **`DataMarketBackend/app/services/inquiry_service.py`**
+  - 抽出 `_nonStatusConditions(filters)`：除 status 外的筛选子句（order_no/phone/company/email/start_date/end_date），列表查询、total、status_count 三处共用，避免双写漂移
+  - `getList`：在 base_conditions 基础上叠加 status 得到列表/total；新增基于非 status 筛选的 `GROUP BY status` 一次性算出 `status_count`（key 为 "0".."4" + "all"），返回体新增 `status_count` 字段
+- **`lumos_fastumi_manager_web/src/api/order.ts`**：`OrderListRes` 新增可选 `status_count?: Record<string, number>`
+- **`lumos_fastumi_manager_web/src/views/order/index.vue`**
+  - `useRequest.onSuccess` 改为从 `res.data.status_count` 一次刷新全部 tab 计数（all + 0..4）
+  - 删除 `loadTabCounts()` 函数及其全部 3 处调用（首次加载 / handleSearch / 确认订单后 / 发起交付后）
+  - 移除不再使用的 `type OrderStatus` 导入
+
+**为什么这么做**：与 2026-05-24 Phase 2 商品列表 `status_count` 改造同源——后端在同一筛选条件下 GROUP BY 一次拿到全部 tab 计数，优于前端 N 个并发 count；不动数据表，纯响应层加字段，可热更上线。
+
+**校验**：后端 `py_compile` 通过；manager_web `vue-tsc --skipLibCheck` exit 0 无错误。
+
+**遗留 / 风险**：
+- 订单接口路径未变，`status_count` 为新增可选字段，老前端不读取也无影响
+- 商城前端 DataMarketFrontend 不消费订单列表接口（只创建订单），无需改动
+
 ### 2026-05-26 — 数据商城 id 概念统一为管理端 DB 主键，SKU 作为展示标识
 
 **背景 / 触发**：用户要求数据商城前端把"ID"概念换成管理端的 SKU，即公开接口的 `task.id` 改为 DB 整数主键（与管理端统一），前端用 `task.sku` 作为展示/搜索标识，视图接口改用 sku 作路由参数。
