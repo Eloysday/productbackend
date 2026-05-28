@@ -203,6 +203,24 @@ NUXT_PUBLIC_API_BASE_URL=https://api.example.com npm run generate
 
 ## 操作日志
 
+### 2026-05-28 — 订单详情待确认/已关闭状态跳过 delivery/by-order 查询
+
+**背景 / 触发**：查看订单详情每次都调 `getDeliveryByOrder`，但待确认(0)/已关闭(4) 状态不可能有交付记录，是无谓请求。
+
+**改了什么**：`lumos_fastumi_manager_web/src/views/order/index.vue` `openDetail`：在 `try` 调 by-order 之前加 `if (row.status === 0 || row.status === 4) return;`（交付相关 ref 已先置空，提前返回不影响展示）。
+
+### 2026-05-28 — 修复管理端订单详情商品标签渲染成原始对象数组
+
+**背景 / 触发**：订单详情弹框「商品信息→商品标签」列把 `p.tags` 直接 `v-for` 输出，而商城下单存进 cart_items 的 tags 已是分组对象（`{acquisitionUnit, gripperType, scene, marketing}`，各为 `[{id,name}]`），导致每格渲染成 `[{"id":1,"name":"双臂"}]` 这种 JSON。
+
+**改了什么**：
+- **`lumos_fastumi_manager_web/src/api/order.ts`**：新增 `TagRef`/`CartItemTags` 接口；`CartItem.tags` 由 `string[]` 改为 `CartItemTags | string[]`（兼容历史扁平数组）
+- **`lumos_fastumi_manager_web/src/views/order/index.vue`**：新增 `displayProductTags(tags)` —— 分组对象取 acquisitionUnit+gripperType+scene 的 name，排除营销标签（最新上架/最多播放，非真实商品标签）；数组则按字符串原样返回。详情表标签列改用 `displayProductTags(p.tags)`
+
+**为什么这么做**：与商城前端 `pages/index.vue` 的 `filterDisplayTags` 同语义（同样排除 marketing），保证两端标签展示一致；营销标签是系统计算的展示标记，不应作为商品标签罗列。
+
+**遗留 / 风险**：`createOrder` 的 DEFAULT_CART_ITEMS 仍用扁平字符串 tags，走数组分支正常显示；不影响。
+
 ### 2026-05-28 — 订单列表接口加 status_count，管理端订单 tab 计数从 6 次并发降为 1 次
 
 **背景 / 触发**：之前优化只覆盖了商品列表（product/index.vue），漏掉了 manager_web 订单模块 `src/views/order/index.vue`。订单列表沿用旧的"每个 tab 各发一个 count 请求"模式（`loadTabCounts` 一次切 tab 触发 6 个并发 `getOrderList`），需与商品列表的 `status_count` 方案对齐。
