@@ -14,70 +14,80 @@
 
         <!-- 商品卡片 -->
         <div class="product-grid">
-          <div
-            v-for="task in filteredTasks"
-            :key="task.uid"
-            class="product-card card"
-            @click="openDetailModal(task)"
-          >
-            <div class="card-image-wrapper">
-              <img
-                :src="resolveImageUrl(task.image)"
-                alt="商品图片"
-                class="card-image"
-                loading="lazy"
-                decoding="async"
-                @error="handleImageError"
-              />
-              <div class="play-mask">
-                <div class="play-icon">▶</div>
-              </div>
-            </div>
-
-            <div class="card-content">
-              <h3 class="task-title">
-                {{ task.name }}
-              </h3>
-
-              <div class="task-tags-container">
-                <div
-                  v-for="(tag, index) in filterDisplayTags(task.tags).slice(0, 3)"
-                  :key="index"
-                  class="tag-item-wrapper"
-                >
-                  <span class="tag-label">{{ formatTag(tag) }}</span>
-                  <div v-if="tag.length > 5" class="tag-tooltip">{{ tag }}</div>
+          <div v-for="task in filteredTasks" :key="task.uid" class="card-wrapper">
+            <!-- New 角标 - 七天上架产品显示，放在卡片外部 -->
+            <div v-if="isNewProduct(task)" class="new-badge">New</div>
+            <div class="product-card card" @click="openDetailModal(task)">
+              <div class="card-image-wrapper">
+                <img
+                  :src="resolveImageUrl(task.image)"
+                  alt="商品图片"
+                  class="card-image"
+                  loading="lazy"
+                  decoding="async"
+                  @error="handleImageError"
+                />
+                <div class="play-mask">
+                  <div class="play-icon">▶</div>
                 </div>
+              </div>
 
-                <div v-if="filterDisplayTags(task.tags).length > 3" class="tag-item-wrapper">
-                  <span class="tag-label">...</span>
-                  <div class="tag-tooltip extra-tags-tooltip">
-                    <span
-                      v-for="(extraTag, idx) in filterDisplayTags(task.tags).slice(3)"
-                      :key="idx"
-                      class="extra-tag-item"
-                    >
-                      {{ extraTag }}
-                    </span>
+              <div class="card-content">
+                <h3 class="task-title">
+                  {{ task.name }}
+                </h3>
+
+                <div class="task-tags-container">
+                  <div
+                    v-for="(tag, index) in filterDisplayTags(task.tags).slice(0, 3)"
+                    :key="index"
+                    class="tag-item-wrapper"
+                  >
+                    <span class="tag-label">{{ formatTag(tag) }}</span>
+                    <div v-if="tag.length > 5" class="tag-tooltip">{{ tag }}</div>
+                  </div>
+
+                  <div v-if="filterDisplayTags(task.tags).length > 3" class="tag-item-wrapper">
+                    <span class="tag-label">...</span>
+                    <div class="tag-tooltip extra-tags-tooltip">
+                      <span
+                        v-for="(extraTag, idx) in filterDisplayTags(task.tags).slice(3)"
+                        :key="idx"
+                        class="extra-tag-item"
+                      >
+                        {{ extraTag }}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div class="card-footer">
-                <div class="card-footer-container">
-                  <span class="task-duration">时长: {{ task.duration }} s</span>
-                  <span class="task-quantity">库存数量: {{ formatStock(task.demandCount) }}</span>
-                  <span class="task-views">▶ {{ getDisplayViews(task) }} 次播放</span>
-                  <span class="task-id">SKU: {{ shortSku(task.sku) }}</span>
+                <!-- 营销徽章 - 靠右放置 -->
+                <div class="marketing-badges">
+                  <span v-if="getMarketingBadges(task.tags).includes('hot')" class="badge badge-hot"
+                    >🔥 热销</span
+                  >
+                  <span
+                    v-if="getMarketingBadges(task.tags).includes('recommend')"
+                    class="badge badge-recommend"
+                    >👍 推荐</span
+                  >
                 </div>
 
-                <button
-                  class="btn-add"
-                  :class="{ added: isTaskInCart(task.sku) }"
-                  @click.stop="addToCart(task)"
-                >
-                  {{ isTaskInCart(task.sku) ? '已添加' : '+ 加入需求清单' }}
-                </button>
+                <div class="card-footer">
+                  <div class="card-footer-container">
+                    <span class="task-duration">时长: {{ task.duration }} s</span>
+                    <span class="task-quantity">库存数量: {{ formatStock(task.demandCount) }}</span>
+                    <span class="task-id">SKU: {{ shortSku(task.sku) }}</span>
+                  </div>
+
+                  <button
+                    class="btn-add"
+                    :class="{ added: isTaskInCart(task.sku) }"
+                    @click.stop="addToCart(task)"
+                  >
+                    {{ isTaskInCart(task.sku) ? '已添加' : '+ 加入需求清单' }}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -460,7 +470,6 @@
 
 <script setup lang="ts">
   import VueHcaptcha from '@hcaptcha/vue3-hcaptcha'
-  import { getDisplayViews } from '../utils/tools.js'
 
   definePageMeta({
     layout: 'data-market',
@@ -567,6 +576,27 @@
       ...(tags.gripperType ?? []),
       ...(tags.scene ?? []),
     ].map((t: any) => t.name)
+  }
+
+  // 检查商品是否有营销标签
+  const getMarketingBadges = (tags: any) => {
+    const badges: string[] = []
+    const marketingTags = tags?.marketing?.map((t: any) => t.name) ?? []
+    const hotTag = sortTagNames.value.topConsole6 // 热销推荐
+    const recommendTag = sortTagNames.value.topConsole8 // 为您推荐
+    if (marketingTags.includes(hotTag)) badges.push('hot')
+    if (marketingTags.includes(recommendTag)) badges.push('recommend')
+    return badges
+  }
+
+  // 判断是否为7天内上架的新品
+  const isNewProduct = (task: any) => {
+    const publishTime = task.publishedAt || task.createdAt
+    if (!publishTime) return false
+    const publishDate = new Date(publishTime)
+    const now = new Date()
+    const diffDays = Math.floor((now.getTime() - publishDate.getTime()) / (1000 * 60 * 60 * 24))
+    return diffDays <= 7
   }
 
   const { resolveImageUrl } = useImageUrl()
@@ -1043,15 +1073,9 @@
     // ==========================================
     // 3. 营销标签过滤 (Filter)
     // ==========================================
-    // 综合排序不过滤；其余 tab 严格按对应营销 tag 过滤（与管理端逻辑一致）
-    if (selectedSort.value !== 'topConsole5') {
-      const tagName = sortTagNames.value[selectedSort.value]
-      if (tagName) {
-        result = result.filter((t: any) =>
-          t.tags?.marketing?.some((tag: any) => tag.name === tagName)
-        )
-      }
-    }
+    // 所有 tab 都不过滤，保留全部商品
+    // 热销推荐/为您推荐 通过排序阶段的区域划分实现"置顶+顺延托底"策略
+    // 综合排序/最新上架/最多播放 直接进行对应排序
 
     // ==========================================
     // 4. 对应标签的专属排序 (Sort)
@@ -1060,8 +1084,25 @@
 
     switch (selectedSort.value) {
       case 'topConsole6': // 热销推荐
-        // 优先按销量(需求量/库存)从高到低倒序
-        result.sort((a: any, b: any) => (b.demandCount || 0) - (a.demandCount || 0))
+        // 区域1：有"热销推荐"标签的商品，按上架时间倒序
+        // 区域2：其余商品按虚拟播放量倒序
+        {
+          const tagName = sortTagNames.value.topConsole6
+          const withTag: any[] = []
+          const withoutTag: any[] = []
+          result.forEach((t: any) => {
+            const hasTag = t.tags?.marketing?.some((tag: any) => tag.name === tagName)
+            if (hasTag) withTag.push(t)
+            else withoutTag.push(t)
+          })
+          withTag.sort((a: any, b: any) => {
+            const timeA = new Date(a.publishedAt || a.createdAt || 0).getTime()
+            const timeB = new Date(b.publishedAt || b.createdAt || 0).getTime()
+            return timeB - timeA
+          })
+          withoutTag.sort((a: any, b: any) => (b.viewCount || 0) - (a.viewCount || 0))
+          result = [...withTag, ...withoutTag]
+        }
         break
 
       case 'topConsole7': // 最新上架
@@ -1074,15 +1115,104 @@
         break
 
       case 'topConsole9': // 最多播放
-        // 按真实播放量排序，不用展示值（展示值含随机虚拟基数，会破坏排名）
-        result.sort((a: any, b: any) => (b.viewCount || 0) - (a.viewCount || 0))
+        // 优先级1：按虚拟播放量倒序
+        // 优先级2：播放量相同时按上架时间倒序
+        result.sort((a: any, b: any) => {
+          const viewDiff = (b.viewCount || 0) - (a.viewCount || 0)
+          if (viewDiff !== 0) return viewDiff
+          const timeA = new Date(a.publishedAt || a.createdAt || 0).getTime()
+          const timeB = new Date(b.publishedAt || b.createdAt || 0).getTime()
+          return timeB - timeA
+        })
         break
 
       case 'topConsole8': // 为您推荐
-      case 'topConsole5': // 综合排序
-      default:
-        // 保持后端默认顺序，无需额外排序
+        // 区域1：有"为您推荐"标签的商品，按上架时间倒序
+        // 区域2：其余商品按虚拟播放量倒序
+        {
+          const tagName = sortTagNames.value.topConsole8
+          const withTag: any[] = []
+          const withoutTag: any[] = []
+          result.forEach((t: any) => {
+            const hasTag = t.tags?.marketing?.some((tag: any) => tag.name === tagName)
+            if (hasTag) withTag.push(t)
+            else withoutTag.push(t)
+          })
+          withTag.sort((a: any, b: any) => {
+            const timeA = new Date(a.publishedAt || a.createdAt || 0).getTime()
+            const timeB = new Date(b.publishedAt || b.createdAt || 0).getTime()
+            return timeB - timeA
+          })
+          withoutTag.sort((a: any, b: any) => (b.viewCount || 0) - (a.viewCount || 0))
+          result = [...withTag, ...withoutTag]
+        }
         break
+
+      case 'topConsole5': {
+        // 综合排序 - 8分制评分系统
+        // 计算最大播放量
+        const maxViewCount = Math.max(...result.map((t: any) => t.viewCount || 0), 1)
+        // 获取所有商品的上架时间并排序
+        const sortedByTime = [...result].sort((a: any, b: any) => {
+          const timeA = new Date(a.publishedAt || a.createdAt || 0).getTime()
+          const timeB = new Date(b.publishedAt || b.createdAt || 0).getTime()
+          return timeB - timeA
+        })
+        const totalCount = sortedByTime.length
+
+        // 获取标签名称
+        const hotTagName = sortTagNames.value.topConsole6 // 热销推荐
+        const recommendTagName = sortTagNames.value.topConsole8 // 为您推荐
+
+        // 计算综合得分
+        const getScore = (task: any, index: number) => {
+          let score = 0
+
+          // 1. 热销标签（4分）- 权重最高
+          const marketingTags = task.tags?.marketing ?? []
+          const hasHotTag = marketingTags.some((tag: any) => tag.name === hotTagName)
+          const hasRecommendTag = marketingTags.some((tag: any) => tag.name === recommendTagName)
+
+          if (hasHotTag) {
+            score += 2
+          }
+          if (hasRecommendTag) {
+            score += 2
+          }
+
+          // 2. 播放量（1分）- 权重较低
+          const viewScore = ((task.viewCount || 0) / maxViewCount) * 2
+          score += viewScore
+
+          // 3. 最新上架（2分）
+          const percentile = index / totalCount
+          if (percentile < 0.25) {
+            score += 2
+          } else if (percentile < 0.5) {
+            score += 1.5
+          } else if (percentile < 0.75) {
+            score += 1
+          } else {
+            score += 0.5
+          }
+
+          return score
+        }
+
+        // 创建带索引和得分的数组
+        const scoredTasks = sortedByTime.map((task: any, index: number) => ({
+          task,
+          index,
+          score: getScore(task, index),
+        }))
+
+        // 按得分倒序排列
+        scoredTasks.sort((a: any, b: any) => b.score - a.score)
+
+        // 提取排序后的任务
+        result = scoredTasks.map((item: any) => item.task)
+        break
+      }
     }
 
     return result
@@ -1225,6 +1355,10 @@
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 1.25rem;
   }
+  .card-wrapper {
+    position: relative;
+    width: 100%;
+  }
   .product-card {
     display: flex;
     flex-direction: column;
@@ -1282,6 +1416,51 @@
     font-size: 0.75rem;
     font-weight: 500;
     cursor: pointer;
+  }
+
+  /* 营销徽章容器 - 靠右对齐 */
+  .marketing-badges {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  /* 徽章基础样式 - 仅图标无背景 */
+  .badge {
+    font-size: 0.875rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  /* 热销徽章 */
+  .badge-hot {
+    color: #0e141f; /* 黑色 */
+  }
+
+  /* 推荐徽章 */
+  .badge-recommend {
+    color: #0e141f; /* 黑色 */
+  }
+
+  /* New 角标 - 卡片右上角，覆盖并向上向右突出1/3 */
+  .new-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    background: #fff;
+    color: #22c55e;
+    font-size: 0.7rem;
+    font-weight: 600;
+    width: 33px;
+    height: 33px;
+    line-height: 33px;
+    text-align: center;
+    border-radius: 50%;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   }
 
   /* 悬浮气泡：默认隐藏 */
