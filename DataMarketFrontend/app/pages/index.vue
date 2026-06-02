@@ -1354,10 +1354,14 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 1.25rem;
+    align-items: stretch;
   }
   .card-wrapper {
     position: relative;
     width: 100%;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
   }
   .product-card {
     display: flex;
@@ -1368,6 +1372,7 @@
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     border: 1px solid rgba(0, 0, 0, 0.01);
+    height: 100%;
   }
   .product-card:hover {
     transform: translateY(-4px);
@@ -1400,6 +1405,8 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     margin-bottom: 1.2rem;
+    min-height: 3.5rem;
+    align-content: flex-start;
   }
 
   .tag-item-wrapper {
@@ -1424,6 +1431,7 @@
     justify-content: flex-end;
     gap: 0.75rem;
     margin-top: 0.5rem;
+    min-height: 1.5rem;
   }
 
   /* 徽章基础样式 - 仅图标无背景 */
@@ -1565,12 +1573,19 @@
     flex: 1;
     display: flex;
     flex-direction: column;
+    min-height: 280px;
   }
   .task-title {
     font-size: 1.15rem;
     margin: 0 0 0.5rem 0;
     color: #1e293b;
     font-weight: 600;
+    min-height: 3.6rem;
+    line-height: 1.5rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .task-desc {
     font-size: 0.9rem;
