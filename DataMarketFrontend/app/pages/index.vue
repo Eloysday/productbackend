@@ -39,25 +39,11 @@
 
                 <div class="task-tags-container">
                   <div
-                    v-for="(tag, index) in filterDisplayTags(task.tags).slice(0, 3)"
+                    v-for="(tag, index) in filterDisplayTags(task.tags)"
                     :key="index"
                     class="tag-item-wrapper"
                   >
-                    <span class="tag-label">{{ formatTag(tag) }}</span>
-                    <div v-if="tag.length > 5" class="tag-tooltip">{{ tag }}</div>
-                  </div>
-
-                  <div v-if="filterDisplayTags(task.tags).length > 3" class="tag-item-wrapper">
-                    <span class="tag-label">...</span>
-                    <div class="tag-tooltip extra-tags-tooltip">
-                      <span
-                        v-for="(extraTag, idx) in filterDisplayTags(task.tags).slice(3)"
-                        :key="idx"
-                        class="extra-tag-item"
-                      >
-                        {{ extraTag }}
-                      </span>
-                    </div>
+                    <span class="tag-label">{{ tag }}</span>
                   </div>
                 </div>
 
@@ -557,12 +543,6 @@
   const formatStock = (count: number) => {
     if (!count) return 0
     return Math.floor(count / 100) * 100
-  }
-
-  // 标签超长截断算法 (超过5个字符，取前4个加...)
-  const formatTag = (tag: string) => {
-    if (!tag) return ''
-    return tag.length > 5 ? tag.substring(0, 4) + '...' : tag
   }
 
   // 剥离 SKU 的日期前缀（前8位），与管理端 generateShortCode 逻辑一致
@@ -1403,9 +1383,9 @@
   .task-tags-container {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1.2rem;
-    min-height: 3.5rem;
+    gap: 0.25rem;
+    margin-bottom: 0.35rem;
+    min-height: 3rem;
     align-content: flex-start;
   }
 
@@ -1418,9 +1398,9 @@
   .tag-label {
     background: #dfecf2;
     color: #334155;
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    font-size: 0.75rem;
+    padding: 0.12rem 0.35rem;
+    border-radius: 3px;
+    font-size: 0.68rem;
     font-weight: 500;
     cursor: pointer;
   }
@@ -1429,18 +1409,18 @@
   .marketing-badges {
     display: flex;
     justify-content: flex-end;
-    gap: 0.75rem;
-    margin-top: 0.5rem;
-    min-height: 1.5rem;
+    gap: 0.4rem;
+    margin-top: 0.15rem;
+    min-height: 1.1rem;
   }
 
   /* 徽章基础样式 - 仅图标无背景 */
   .badge {
-    font-size: 0.875rem;
+    font-size: 0.88rem;
     font-weight: 500;
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.1rem;
   }
 
   /* 热销徽章 */
@@ -1569,19 +1549,19 @@
   }
 
   .card-content {
-    padding: 1.5rem 1.2rem;
+    padding: 0.75rem 0.8rem;
     flex: 1;
     display: flex;
     flex-direction: column;
-    min-height: 280px;
+    min-height: 210px;
   }
   .task-title {
-    font-size: 1.15rem;
-    margin: 0 0 0.5rem 0;
+    font-size: 1.05rem;
+    margin: 0 0 0.25rem 0;
     color: #1e293b;
     font-weight: 600;
-    min-height: 3.6rem;
-    line-height: 1.5rem;
+    min-height: 2.8rem;
+    line-height: 1.35rem;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -1604,7 +1584,7 @@
     align-items: center;
     margin-top: auto;
     border-top: 1px solid #f1f5f9;
-    padding-top: 1rem;
+    padding-top: 0.6rem;
   }
   .card-footer .card-footer-container {
     display: flex;
