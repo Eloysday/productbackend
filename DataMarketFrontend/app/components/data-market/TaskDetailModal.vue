@@ -578,6 +578,20 @@
     opacity: 0.9;
   }
 
+  /* 隐藏视频控件中的音量按钮 */
+  .task-video::-webkit-media-controls-mute-button {
+    display: none !important;
+  }
+  .task-video::-webkit-media-controls-volume-slider {
+    display: none !important;
+  }
+  .task-video::-moz-media-controls-mute-button {
+    display: none !important;
+  }
+  .task-video::-moz-media-controls-volume-slider {
+    display: none !important;
+  }
+
   .play-mask {
     position: absolute;
     inset: 0;
