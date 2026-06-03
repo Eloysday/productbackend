@@ -1131,8 +1131,8 @@
 
       case 'topConsole5': {
         // 综合排序 - 8分制评分系统
-        // 计算最大播放量
-        const maxViewCount = Math.max(...result.map((t: any) => t.viewCount || 0), 1)
+        // 计算最大播放量（使用膨胀播放量）
+        const maxViewCount = Math.max(...result.map((t: any) => getDisplayViews(t)), 1)
         // 获取所有商品的上架时间并排序
         const sortedByTime = [...result].sort((a: any, b: any) => {
           const timeA = new Date(a.publishedAt || a.createdAt || 0).getTime()
@@ -1161,8 +1161,9 @@
             score += 2
           }
 
-          // 2. 播放量（1分）- 权重较低
-          const viewScore = ((task.viewCount || 0) / maxViewCount) * 2
+          // 2. 播放量（2分）- 使用膨胀播放量
+          const displayViews = getDisplayViews(task)
+          const viewScore = (displayViews / maxViewCount) * 2
           score += viewScore
 
           // 3. 最新上架（2分）
