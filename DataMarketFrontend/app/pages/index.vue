@@ -456,6 +456,7 @@
 
 <script setup lang="ts">
   import VueHcaptcha from '@hcaptcha/vue3-hcaptcha'
+  import { getDisplayViews } from '../utils/tools'
 
   definePageMeta({
     layout: 'data-market',
@@ -1095,10 +1096,10 @@
         break
 
       case 'topConsole9': // 最多播放
-        // 优先级1：按虚拟播放量倒序
+        // 优先级1：按膨胀后的播放量倒序（与显示保持一致）
         // 优先级2：播放量相同时按上架时间倒序
         result.sort((a: any, b: any) => {
-          const viewDiff = (b.viewCount || 0) - (a.viewCount || 0)
+          const viewDiff = getDisplayViews(b) - getDisplayViews(a)
           if (viewDiff !== 0) return viewDiff
           const timeA = new Date(a.publishedAt || a.createdAt || 0).getTime()
           const timeB = new Date(b.publishedAt || b.createdAt || 0).getTime()
