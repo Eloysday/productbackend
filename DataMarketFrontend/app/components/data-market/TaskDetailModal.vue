@@ -258,11 +258,17 @@
   const isSeeking = ref(false)
   const actualVideoDuration = ref(0) // 存储视频的真实时长（秒）
 
-  // 视频元数据加载完成时，提取时长
+  // 视频元数据加载完成时，提取时长并强制静音
   const handleMetadataLoaded = (event: Event) => {
     const videoElement = event.target as HTMLVideoElement
-    if (videoElement && videoElement.duration) {
-      actualVideoDuration.value = Math.floor(videoElement.duration)
+    if (videoElement) {
+      if (videoElement.duration) {
+        actualVideoDuration.value = Math.floor(videoElement.duration)
+      }
+      // 强制保持静音状态
+      if (!videoElement.muted) {
+        videoElement.muted = true
+      }
     }
   }
 
@@ -270,6 +276,10 @@
   const onPlay = () => {
     if (pauseTimer) clearTimeout(pauseTimer)
     isPlaying.value = true
+    // 播放时强制保持静音
+    if (videoRef.value && !videoRef.value.muted) {
+      videoRef.value.muted = true
+    }
   }
   const onPause = () => {
     pauseTimer = setTimeout(() => {
@@ -308,6 +318,12 @@
       if (isVisible && sku) {
         await fetchAndIncrementViews(sku as string)
       }
+      // 弹窗打开时强制静音
+      setTimeout(() => {
+        if (videoRef.value && !videoRef.value.muted) {
+          videoRef.value.muted = true
+        }
+      }, 100)
     }
   )
   // 浏览量 +1 的 cooldown：同一 sku 30 分钟内只 +1 一次，防止用户反复打开刷量
